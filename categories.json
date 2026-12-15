@@ -1,0 +1,20 @@
+[
+ {"key": "family", "label": "Family", "rule": "relatives. Evidence: a relationship word as the name (Mom, Papa, Mama ji, Bua) or the person's own label says family", "sources": ["phone"]},
+ {"key": "close_friends", "label": "Close friends", "rule": "only when the person's own label or starred plus a label says close friend. Never guess this", "sources": ["phone"]},
+ {"key": "friends", "label": "Friends & acquaintances", "rule": "personal contacts with personal email or nickname-style names and no work, service or family evidence, or a label that says friends", "sources": ["phone"]},
+ {"key": "current_colleagues", "label": "Current colleagues", "rule": "works at the user's current employer (company or email domain matches)", "sources": ["linkedin", "phone"]},
+ {"key": "former_colleagues", "label": "Former colleagues", "rule": "works or worked at one of the user's past employers", "sources": ["linkedin", "phone"]},
+ {"key": "clients_partners", "label": "Clients & partners", "rule": "customers, vendors the user sells to or buys from as a business, agency or consulting partners. Needs a label or a clear title (Account Manager at a known customer is not enough)", "sources": ["linkedin", "phone"]},
+ {"key": "founders_execs", "label": "Founders & CXOs", "rule": "title says founder, co-founder, owner, CEO or another chief officer, president or managing director (not vice president, not product owner, not an assistant to one)", "sources": ["linkedin"]},
+ {"key": "investors", "label": "Investors & VCs", "rule": "title says investor, venture capital, VC, angel, general partner or private equity (not investor relations), or an investing role (partner, principal, associate, analyst) at a fund, ventures or capital firm", "sources": ["linkedin"]},
+ {"key": "consulting", "label": "Consulting", "rule": "works at a consulting or advisory firm (McKinsey, BCG, Bain, Big Four, Accenture and similar, or the company name says consulting or advisory)", "sources": ["linkedin"]},
+ {"key": "big_tech", "label": "Big tech", "rule": "works at a large technology company (Google, Microsoft, Amazon, Apple, Meta, NVIDIA, Salesforce, OpenAI and similar)", "sources": ["linkedin"]},
+ {"key": "tech_leaders", "label": "Tech & AI leaders", "rule": "senior title (VP, director, head, principal, staff) in engineering, data, AI or ML, product, cloud, security or IT, at a company not covered above", "sources": ["linkedin"]},
+ {"key": "industry_network", "label": "Industry network", "rule": "professional contact who fits no closer category: has a company or job title, is not a recruiter", "sources": ["linkedin"]},
+ {"key": "work_contacts", "label": "Work & business", "rule": "phone contact with a company or job title, or a work word in the saved name (office, colleague, boss), that fits no closer category", "sources": ["phone"]},
+ {"key": "recruiters", "label": "Recruiters & hiring", "rule": "title says recruiter, talent acquisition, sourcer, headhunter, staffing, or the company is a recruiting or staffing firm", "sources": ["linkedin", "phone"]},
+ {"key": "services", "label": "Services & vendors", "rule": "personal service providers: doctors, clinics, plumbers, electricians, drivers, maids, tutors, shops, banks and insurance agents serving the user personally", "sources": ["phone"]},
+ {"key": "school_college", "label": "School & college", "rule": "classmates, alumni, teachers of the user's schools or colleges (company, title or label names the school, or a phone contact saved with school, college, batch or hostel)", "sources": ["linkedin", "phone"]},
+ {"key": "community", "label": "Community", "rule": "neighbours, housing society, clubs, religious or volunteer groups, sports teams (label, or a phone contact saved with society, flat, club, temple and similar)", "sources": ["phone"]},
+ {"key": "unsorted", "label": "Unsorted", "rule": "not enough evidence in the fields given. Always use this rather than guess", "sources": ["linkedin", "phone"]}
+]

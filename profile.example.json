@@ -1,0 +1,55 @@
+{
+ "_comment": "Copy to profile.json, or fill in the Your profile form in the dashboard. It stays on your computer. Employers and schools power the colleague and alumni rules; years (2018-2021, or 2022- if still there) tag LinkedIn contacts you connected with while you were there; keyword_rules are your own rules (words found in company, title, name or label); region is your phone country (ISO code).",
+ "region": "IN",
+ "employers": [
+  {
+   "name": "Northwind Analytics",
+   "aliases": [
+    "Northwind"
+   ],
+   "domains": [
+    "northwind.example"
+   ],
+   "current": true,
+   "years": "2022-"
+  },
+  {
+   "name": "Contoso Retail",
+   "aliases": [
+    "Contoso"
+   ],
+   "domains": [
+    "contoso.example"
+   ],
+   "current": false,
+   "years": "2017-2021"
+  }
+ ],
+ "schools": [
+  {
+   "name": "Lakeside Institute of Technology",
+   "aliases": [
+    "LIT",
+    "Lakeside Tech"
+   ],
+   "years": "2010-2014"
+  }
+ ],
+ "keyword_rules": [
+  {
+   "category": "clients_partners",
+   "words": [
+    "Tailspin Toys",
+    "Wide World Importers"
+   ],
+   "from": "clients"
+  },
+  {
+   "category": "investors",
+   "words": [
+    "Wingtip Fund"
+   ],
+   "from": "rules"
+  }
+ ]
+}

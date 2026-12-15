@@ -1,0 +1,13 @@
+# Your contacts never go in git
+data/
+exports/
+profile.json
+settings.json
+gold*.csv
+!tests/fixtures/*
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+.claude/
