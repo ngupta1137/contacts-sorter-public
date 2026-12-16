@@ -8,7 +8,7 @@ Sort your LinkedIn connections and Google contacts (including phone contacts tha
 
 <sub>Demo mode: every contact is fictional and Claude is simulated.</sub>
 
-**Status: personal project, provided as is (see [LICENSE](LICENSE)).** Parsers, merging, rules, the local model path, the Claude classifier and the dashboard are covered by 114 automated tests on fictional data, run on Linux. It has been used on Windows. Accuracy on real exports has not been measured, the Claude path has not been validated against real Claude output, and nothing has been tested on a Mac. See [What is not tested](#what-is-not-tested). Issues and pull requests are welcome, with no promise of a response time.
+**Status: personal project, provided as is (see [LICENSE](LICENSE)).** Parsers, merging, rules, the local model path, the Claude classifier and the dashboard are covered by 118 automated tests on fictional data, run on Linux. It has been used on Windows. Accuracy on real exports has not been measured, the Claude path has not been validated against real Claude output, and nothing has been tested on a Mac. See [What is not tested](#what-is-not-tested). Issues and pull requests are welcome, with no promise of a response time; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What you need
 
