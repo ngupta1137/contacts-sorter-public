@@ -82,7 +82,7 @@ def test_local_model_sorts_what_rules_leave(ollama, tmp_path):
     body = ollama[0]
     assert body["stream"] is False and body["format"]["required"] == ["items"] and body["options"]["temperature"] == 0
     sent = "\n".join(b["messages"][0]["content"] for b in ollama)
-    assert "@" not in sent.split("Contacts:")[1] and "+91" not in sent           # same privacy gate as Claude
+    assert "@" not in sent.split("Contacts:")[1] and "555" not in sent           # same privacy gate as Claude
     assert os.path.exists(tmp_path / "data" / "local_llama3.2_latest.json")    # Windows-safe cache name
     with pytest.raises(ValueError, match="not both"):
         pipeline.run(ins, CATS, demo.DEMO_PROFILE, str(tmp_path / "d2"), str(tmp_path / "o2"), use_claude=True,

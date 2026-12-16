@@ -9,7 +9,7 @@
 
   let allCats = [], cats = [], catEl = {}, people = {}, labels = {};
   let ann = {}, events = [], evIds = {}, strength = {}, topSet = new Set();
-  let changes = null, newSet = new Set(), views = [];     // your tags, notes, follow-ups; possible events
+  let changes = null, newSet = new Set(), views = [], mergedParts = {};     // your tags, notes, follow-ups; possible events
   let runId = -1, seq = 0, polling = false, finished = false, queue = [], doneEvent = null, mode = "real";
 
   // ---------- theme ----------
@@ -124,12 +124,13 @@
   }
 
   // ---------- filter + render ----------
+  // read the filter inputs once per pass, not once per contact (14k contacts x 3 DOM reads per keystroke)
+  let F = { q: "", low: false, tag: "" };
+  const readFilter = () => { F = { q: $("search").value.trim().toLowerCase(), low: $("lowOnly").checked, tag: $("tagFilter").value }; };
   function matches(id) {
-    const q = $("search").value.trim().toLowerCase(), low = $("lowOnly").checked;
-    if (q && !hay[id].includes(q)) return false;
-    if (low && (!labels[id] || labels[id].confidence !== "low")) return false;
-    const tag = $("tagFilter").value;
-    if (tag && !tagMatch(id, tag)) return false;
+    if (F.q && !hay[id].includes(F.q)) return false;
+    if (F.low && (!labels[id] || labels[id].confidence !== "low")) return false;
+    if (F.tag && !tagMatch(id, F.tag)) return false;
     return true;
   }
 
@@ -171,6 +172,7 @@
 
   function render() {
     renderTimer = null;
+    readFilter();
     for (const k of dirty) {
       if (k === "__pool") {
         const ids = pool.filter((id) => poolSet.has(id));
@@ -305,8 +307,8 @@
     });
   }
 
-  function finish(e) {
-    finished = true;
+  function finish(e, quiet) {
+    finished = true; $("btnAccuracy").hidden = false;
     $("phases").querySelectorAll("span").forEach((s) => {
       const off = s.dataset.p === "claude" && !sawClaude;
       s.className = off ? "skip" : "done";
@@ -316,7 +318,7 @@
     document.querySelector(".board").classList.add("solo");
     $("outPath").textContent = "Files: " + e.out;
     counts(); fillBulkSelects(); buildTagFilter();
-    toast(`Sorted ${fmt(tally.sorted)} of ${fmt(tally.labelled)} contacts`);
+    if (!quiet) toast(`Sorted ${fmt(tally.sorted)} of ${fmt(tally.labelled)} contacts`);
   }
 
   function handle(e) {
@@ -325,7 +327,7 @@
     else if (e.type === "labels") { for (const id in e.labels) queue.push([id, e.labels[id]]); }
     else if (e.type === "done") {
       doneEvent = e;
-      api("/api/state").then((s) => { ann = s.ann || {}; setEvents(s.events); setStrength(s.strength); setChanges(s.changes); setViews(s.views); if (finished) buildTagFilter(); }).catch(() => {});
+      api("/api/state").then((s) => { mergedParts = s.parts || {}; ann = s.ann || {}; setEvents(s.events); setStrength(s.strength); setChanges(s.changes); setViews(s.views); if (finished) buildTagFilter(); }).catch(() => {});
     }
     else if (e.type === "error") { pill("Stopped", "err"); toast(e.text); showSetup(e.text); }
   }
@@ -437,6 +439,7 @@
 
   // ---------- bulk triage: act on everything the filters show ----------
   function bulkIds() {
+    readFilter();
     const from = $("bulkFrom").value, out = [];
     for (const k in catIds) {
       if (from && k !== from) continue;
@@ -671,6 +674,20 @@
     row2("LinkedIn", (p.urls || []).find((u) => u.includes("linkedin.com")) || "");
     b.append(dl2);
     b.append(el("p", "local", "Email, phone and LinkedIn are shown here on your computer only. Claude never receives them."));
+    const ps = (p.members || []).filter((m) => mergedParts[m]);
+    if (finished && ps.length > 1) {
+      b.append(el("h3", "", `Merged from ${ps.length} contacts`));
+      for (const m of ps) {
+        const [src, nm, job] = mergedParts[m], r = el("div", "inl part");
+        r.append(el("span", "", `${srcName[src] || src}: ${nm || "(no name)"}${job ? " · " + job : ""}`));
+        const x = el("button", "btn ghost", "Not the same person: separate");
+        x.onclick = async () => {
+          try { await api("/api/separate", { person_id: id, member: m }); await reloadSorted(); closeDrawer(); toast("Separated. They stay apart in future sorts."); }
+          catch (err) { toast(err.message); }
+        };
+        r.append(x); b.append(r);
+      }
+    }
     if (changes && changes.changed[id]) b.insertBefore(el("div", "chg", "Job change since your last sort: " + changes.changed[id]), b.children[2] || null);
     else if (newSet.has(id)) b.insertBefore(el("div", "chg", "New since your last sort"), b.children[2] || null);
     if (finished) {
@@ -741,6 +758,147 @@
   $("drawerClose").onclick = closeDrawer;
   addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
 
+  // ---------- a finished sort, from the server (page load, or after a merge) ----------
+  function loadSorted(s) {
+    resetBoard(s.people);
+    mergedParts = s.parts || {};
+    ann = s.ann || {}; setEvents(s.events); setStrength(s.strength); setChanges(s.changes); setViews(s.views);
+    for (const id in s.labels) place(id, s.labels[id], false);
+    sawClaude = Object.values(s.labels).some((l) => l.by === "claude" || l.by === "local");   // so a reload does not say "Claude off"
+    counts(); render();
+    $("kReview").textContent = s.review;
+    finish({ out: s.out || "" }, true);
+    $("setup").hidden = true;
+  }
+  async function reloadSorted() { loadSorted(await api("/api/state")); }
+
+  // ---------- possible duplicates ----------
+  const srcName = { linkedin: "LinkedIn", google: "Google", phone: "Phone" };
+  function personBox(p) {
+    const box = el("div", "dupside");
+    box.append(el("b", "", p.name || "(no name)"));
+    box.append(el("div", "hint", [p.title, p.company].filter(Boolean).join(" at ") || "No job on record"));
+    const dl = el("dl");
+    const row = (k, v) => { if (v) { dl.append(el("dt", "", k)); dl.append(el("dd", "", v)); } };
+    row("From", p.sources.map((x) => srcName[x] || x).join(" + "));
+    row("Email", (p.emails || []).join(", "));
+    row("Phone", (p.phones || []).join(", "));
+    row("LinkedIn", (p.urls || []).find((u) => u.includes("linkedin.com")) || "");
+    box.append(dl);
+    return box;
+  }
+  async function openDuplicates() {
+    const b = $("drawerBody"); b.textContent = "";
+    b.append(el("h2", "", "Possible duplicates"));
+    let r;
+    try { r = await api("/api/review"); } catch (err) { b.append(el("p", "err", err.message)); return showDrawer(); }
+    b.append(el("div", "meta", "Only exact matches with compatible names were merged on their own. These look alike but were left apart. Your answer is remembered for every future sort, and nothing is sent anywhere."));
+    if (r.common_names) b.append(el("p", "local", `${fmt(r.common_names)} names are shared by more than 4 people and are not suggested.`));
+    if (!r.items.length) b.append(el("p", "local", "Nothing to review."));
+    for (const it of r.items.slice(0, 60)) {
+      const c = el("div", "evc dup");
+      c.append(el("div", "hint", it.reason));
+      const sides = el("div", "dupsides"); it.people.forEach((p) => sides.append(personBox(p))); c.append(sides);
+      const row = el("div", "row2");
+      const same = el("button", "btn solid", "Same person: merge"), diff = el("button", "btn", "Different people");
+      const answer = async (verdict) => {
+        same.disabled = diff.disabled = true;
+        try {
+          const res = await api("/api/merge", { key: it.key, verdict });
+          await reloadSorted(); openDuplicates();
+          toast(verdict === "same" ? `Merged. ${fmt(res.review)} left to review.` : "Kept apart. It will not be suggested again.");
+        } catch (err) { same.disabled = diff.disabled = false; toast(err.message); }
+      };
+      same.onclick = () => answer("same"); diff.onclick = () => answer("different");
+      row.append(same, diff); c.append(row); b.append(c);
+    }
+    if (r.items.length > 60) b.append(el("p", "local", `Showing 60 of ${fmt(r.items.length)}. Answer these and the next ones appear.`));
+    showDrawer();
+  }
+  $("kReviewBox").onclick = () => { if (finished) openDuplicates(); };
+
+  // ---------- accuracy scorecard ----------
+  const pctx = (v) => (v === null || v === undefined) ? "n/a" : Math.round(v * 100) + "%";
+  const VERDICT = { meets: "Meets target", below: "Below target", unclear: "Not sure yet", too_few: "Too few labels" };
+  const SHORT = { meets: "Meets", below: "Below", unclear: "Unsure", too_few: "Too few" };
+  async function openAccuracy() {
+    const b = $("drawerBody"); b.textContent = "";
+    b.append(el("h2", "", "How accurate is the sorting?"));
+    let g;
+    try { g = await api("/api/gold"); } catch (err) { b.append(el("p", "err", err.message)); return showDrawer(); }
+    b.append(el("div", "meta", "You label a sample of contacts yourself, without seeing the category they were given, and the sorter is scored against your answers. Every category gets up to 10 to check (all of it if smaller) before the rest is spread by size, so small categories are measured too. Labels stay in data/gold.json on this computer, never move anyone, and are never sent anywhere."));
+    const row = el("div", "row2");
+    if (g.left) { const go = el("button", "btn solid", `Label ${fmt(g.left)} contacts`); go.onclick = labelNext; row.append(go); }
+    const add = el("button", g.left ? "btn" : "btn solid", g.labelled ? "Add 100 more to label" : "Pick 200 contacts to label");
+    add.onclick = async () => {
+      try { const r = await api("/api/gold/sample", { n: g.labelled ? 100 : 200 }); toast(`${fmt(r.added)} added`); labelNext(); }
+      catch (err) { toast(err.message); }
+    };
+    row.append(add); b.append(row);
+    const sc = g.scorecard;
+    if (!sc.labelled) { b.append(el("p", "local", "No labels yet. About 200 takes 15 to 20 minutes with the number keys.")); return showDrawer(); }
+    const o = sc.overall;
+    if (o) {
+      const k = el("div", "evc");
+      k.append(el("b", "", `${pctx(o.estimate)} of sorted contacts are in the right category`));
+      k.append(el("div", "hint", `95% range ${pctx(o.lo)} to ${pctx(o.hi)}, from ${fmt(o.n)} labels, target ${pctx(sc.target)}: ${VERDICT[o.verdict]}. Each category's result is weighted by its size${o.share_covered < 1 ? `; categories with no labels yet (${pctx(1 - o.share_covered)} of sorted contacts) are left out` : ""}.`));
+      b.append(k);
+    }
+    const t = el("table", "score"), hd = el("tr");
+    ["Category", "Size", "Checked", "Right", "95% range", `vs ${pctx(sc.target)}`].forEach((h) => hd.append(el("th", "", h)));
+    t.append(hd);
+    for (const x of sc.categories) {
+      const tr = el("tr", "v-" + x.verdict);
+      [x.label, fmt(x.size), fmt(x.n), pctx(x.precision), x.n ? `${pctx(x.lo)}-${pctx(x.hi)}` : "", SHORT[x.verdict]].forEach((v) => tr.append(el("td", "", v)));
+      const more = el("button", "btn ghost", "+10"); more.title = "Label 10 more from this category to narrow its range";
+      more.onclick = async () => { try { const r = await api("/api/gold/sample", { n: 10, category: x.key }); toast(r.added ? `${r.added} added` : "No more left in this category"); if (r.added) labelNext(); } catch (err) { toast(err.message); } };
+      tr.lastChild.append(" ", more);
+      t.append(tr);
+    }
+    b.append(t);
+    const u = sc.unsorted;
+    if (u.n) b.append(el("p", "local", `Unsorted: you could place ${fmt(u.could_sort)} of ${fmt(u.n)} checked (${pctx(u.rate)}). That is the share the sorter misses.`));
+    for (const d of sc.deciders) b.append(el("p", "local", `Decided by ${byText[d.by] || d.by}: ${pctx(d.precision)} right of ${fmt(d.n)} (range ${pctx(d.lo)} to ${pctx(d.hi)}).`));
+    if (sc.confusions.length) {
+      b.append(el("h3", "", "Most common mistakes"));
+      const ul = el("ul", "why"); sc.confusions.forEach((c) => ul.append(el("li", "", `Filed as ${c.given}, should be ${c.should_be}: ${c.n}`))); b.append(ul);
+    }
+    if (sc.cant_tell) b.append(el("p", "local", `${fmt(sc.cant_tell)} marked "can't tell" are not scored.`));
+    showDrawer();
+  }
+  const skipped = new Set();
+  async function labelNext() {
+    const b = $("drawerBody"); b.textContent = "";
+    let g;
+    try { g = await api("/api/gold"); } catch (err) { toast(err.message); return; }
+    const p = g.items.find((x) => !skipped.has(x.id));
+    if (!p) { toast(g.left ? "Only skipped contacts are left" : "All labelled"); skipped.clear(); return openAccuracy(); }
+    b.append(el("div", "meta", `${fmt(g.labelled)} labelled, ${fmt(g.left)} to go. Which category is right for this person? Keys 1 to 9, 0 for can't tell, S to skip.`));
+    b.append(personBox(p));
+    const grid = el("div", "goldgrid"), keys = {};
+    const send = async (v) => {
+      document.onkeydown = null;
+      try { await api("/api/gold/label", { person_id: p.id, gold: v }); labelNext(); } catch (err) { toast(err.message); }
+    };
+    p.choices.forEach((k, i) => {
+      const c = allCats.find((x) => x.key === k); const btn = el("button", "btn", (i < 9 ? `${i + 1}  ` : "") + c.label);
+      btn.title = c.rule || ""; btn.onclick = () => send(k); grid.append(btn);
+      if (i < 9) keys[String(i + 1)] = k;
+    });
+    const ct = el("button", "btn ghost", "0  Can't tell"); ct.onclick = () => send("cant_tell");
+    const sk = el("button", "btn ghost", "S  Skip for now");
+    sk.onclick = () => { document.onkeydown = null; skipped.add(p.id); labelNext(); };
+    const done = el("button", "btn ghost", "See the scorecard"); done.onclick = () => { document.onkeydown = null; openAccuracy(); };
+    b.append(grid); const r2 = el("div", "row2"); r2.append(ct, sk, done); b.append(r2);
+    document.onkeydown = (e) => {
+      if (!$("drawer").classList.contains("open") || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      if (keys[e.key]) send(keys[e.key]); else if (e.key === "0") send("cant_tell"); else if (e.key.toLowerCase() === "s") sk.click();
+    };
+    showDrawer();
+  }
+  $("btnAccuracy").onclick = openAccuracy;
+  const showDrawer = () => { $("drawer").classList.add("open"); $("drawer").setAttribute("aria-hidden", "false"); };
+
   // ---------- boot ----------
   (async () => {
     const s = await api("/api/state");
@@ -760,17 +918,7 @@
     if (s.inputs && s.inputs.length && mode === "real") $("inPath").value = s.inputs[0];
     if (s.running) { $("setup").hidden = true; runId = -1; poll(); return; }
     runId = s.run_id;
-    if (s.people.length) {
-      resetBoard(s.people);
-      ann = s.ann || {}; setEvents(s.events); setStrength(s.strength); setChanges(s.changes); setViews(s.views);
-      for (const id in s.labels) place(id, s.labels[id], false);
-      sawClaude = Object.values(s.labels).some((l) => l.by === "claude" || l.by === "local");   // so a reload does not say "Claude off"
-      counts(); render();
-      $("kReview").textContent = s.review;
-      finish({ out: s.out || "" });
-      $("setup").hidden = true;
-      return;
-    }
+    if (s.people.length) { loadSorted(s); return; }
     if (params.get("demo") === "1") start({ demo: true });
   })().catch((e) => pill("Server not reachable", "err"));
 })();

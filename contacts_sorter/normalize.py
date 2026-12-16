@@ -39,10 +39,31 @@ def name_tokens(name: str) -> list[str]:
 
 
 def names_compatible(a: str, b: str) -> bool:
-    """True when two names could be the same person: one side empty, or they share a token
-    of 3+ letters. Guards exact-key merges against shared numbers and shared inboxes
-    (a family landline, info@company.example)."""
-    ta, tb = set(name_tokens(a)), set(name_tokens(b))
+    """True when two names could be the same person. Guards exact-key merges against shared
+    numbers and shared inboxes (a family landline, info@company.example).
+
+    Compatible: one side empty; same tokens; one name's tokens inside the other's
+    ("Aarti" / "Aarti Mehta", "Aarti Mehta" / "Aarti S Mehta"); the same first name of 3+
+    letters (a surname change); or an initial plus the same last name ("R Sharma" / "Rahul Sharma").
+    A shared surname alone is NOT enough: "Ravi Kumar" and "Sunita Kumar" on one family
+    landline are two people, so that pair goes to review instead of being merged."""
+    ta, tb = name_tokens(a), name_tokens(b)
     if not ta or not tb:
         return True
-    return any(len(t) >= 3 for t in ta & tb) or ta == tb
+    sa, sb = set(ta), set(tb)
+    if sa == sb or sa <= sb or sb <= sa:
+        return True
+    fa, fb = ta[0], tb[0]
+    if fa == fb and len(fa) >= 3:
+        return True
+    if len(ta) > 1 and len(tb) > 1 and ta[-1] == tb[-1] and min(len(fa), len(fb)) == 1 and \
+            (fa.startswith(fb) or fb.startswith(fa)):
+        return True
+    return False
+
+
+def first_last(name: str) -> str | None:
+    """Blocking key for suggesting duplicates: 'aarti mehta' for 'Dr. Aarti S. Mehta'.
+    None for single-word names, which are too ambiguous to suggest on."""
+    t = name_tokens(name)
+    return f"{t[0]} {t[-1]}" if len(t) >= 2 else None

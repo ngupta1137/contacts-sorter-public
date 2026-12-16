@@ -8,13 +8,21 @@ Sort your LinkedIn connections and Google contacts (including phone contacts tha
 
 <sub>Demo mode: every contact is fictional and Claude is simulated.</sub>
 
-**Status: personal project, provided as is (see [LICENSE](LICENSE)).** Parsers, merging, rules, the local model path, the Claude classifier and the dashboard are covered by 118 automated tests on fictional data, run on Linux. It has been used on Windows. Accuracy on real exports has not been measured, the Claude path has not been validated against real Claude output, and nothing has been tested on a Mac. See [What is not tested](#what-is-not-tested). Issues and pull requests are welcome, with no promise of a response time; see [CONTRIBUTING.md](CONTRIBUTING.md).
+**Status: personal project, provided as is (see [LICENSE](LICENSE)).** Parsers, merging, rules, the local model path, the Claude classifier and the dashboard are covered by 141 automated tests on fictional data, run on Linux. It has been used on Windows. Accuracy on real exports has not been measured, the Claude path has not been validated against real Claude output, and nothing has been tested on a Mac. See [What is not tested](#what-is-not-tested). Issues and pull requests are welcome, with no promise of a response time; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What you need
 
 - **Python 3.9 or newer.** Windows: install from [python.org](https://www.python.org/downloads/) and tick "Add python.exe to PATH". Mac: `xcode-select --install` gives you `python3`.
 - **Git**, or download the ZIP from the green Code button on GitHub.
 - Your exports (see [Getting your exports](#getting-your-exports)). Nothing else. Claude Code and Ollama are only needed for the optional helpers.
+
+## Install on Windows (one double-click)
+
+Download the ZIP from the green Code button, unzip it, and double-click **`install.bat`**. It finds Python 3.9 or newer (and offers to install Python 3.13 for your user only with `winget` if there is none, after you type Y), creates `.venv\`, installs the one package it needs, adds a **Contacts Sorter** shortcut to your Desktop and Start menu, runs the setup check and opens the dashboard. It needs no admin rights. Windows may show "Windows protected your PC" because the script is not signed: choose **More info > Run anyway** only after reading [`install.ps1`](install.ps1); it is about 130 lines. Run it again to update: your `data\`, `exports\`, `profile.json` and `settings.json` are kept.
+
+## Setup check (Mac, Windows, Linux)
+
+`./start.sh --check` or `.\start.bat --check` reports, without starting anything: Python version, whether the packages are installed, whether the results folder is writable, whether port 8766 is free, whether Ollama is running, and whether Claude is allowed and installed. It works before the first install, prints OK, WARN, FAIL or INFO per line, and exits with an error if anything would stop the sorter. Paste its output (it holds no contact data) into an issue if something does not work.
 
 ## The dashboard
 
@@ -96,6 +104,12 @@ Tags are filters, not categories. The dashboard's filter box lists them with cou
 
 Put `.vcf` files in the same folder: iPhone (iCloud.com > Contacts > Export vCard, or share contacts from the Contacts app), Android (Contacts > Fix & manage > Export to file), Outlook. vCard 2.1, 3.0 and 4.0 are read, including quoted-printable names from older Android phones. They merge with LinkedIn and Google on the same email, phone or LinkedIn URL, and get the phone categories and the saved-name rules.
 
+## Possible duplicates
+
+The same person often sits in LinkedIn, your phone and Google. They are merged on their own only on an exact shared email, phone number or LinkedIn URL **and** names that could be the same person: one name inside the other ("Aarti" and "Aarti Mehta"), the same first name, or an initial and the same last name. A shared surname alone is not enough, so two relatives on one family landline are never merged on their own.
+
+Everything else that looks alike is listed under **Possible duplicates** (click the number at the top): the same number or email with different names, and the same first and last name with nothing shared, same company first. Names shared by more than 4 people are too common to suggest. Two different LinkedIn profiles are never suggested. For each pair, answer **Same person: merge** or **Different people**. A merged person's card lists the contacts it was made from, each with **Not the same person: separate**. Answers are kept per source contact in `data/merge_decisions.json`, apply at once (no re-sort, no AI call: a merged person gets the rules' answer, else the strongest label one of their parts had), and hold for every future sort. Command line: `duplicates` lists them, `merge <key> same|different` answers one.
+
 ## Re-runs: what changed
 
 Sort again with a newer export and the filter box offers **Since your last sort: New** and **Changed job** (old and new title and company on the card); `changes.csv` lists new people, job changes and people no longer in your exports. A job change is only counted when both sorts have a company or title, so an export made after 20 December 2026 without those columns does not look like everyone moved. Your tags, notes and moves carry over.
@@ -122,7 +136,7 @@ Open **Your profile** on the start screen: current and past employers (name, sho
 ## How it works
 
 1. **Ingest** (`ingest.py`): detects each file's format, reports rows loaded and skipped, and which columns are missing.
-2. **Merge** (`merge.py`): merges automatically only on an exact phone (E.164), email or LinkedIn URL **and** compatible names. A shared office landline or a same-named person in another source goes to `review.csv`, never merged.
+2. **Merge** (`merge.py`): merges automatically only on an exact phone (E.164), email or LinkedIn URL **and** compatible names. A shared landline or a same-named person goes to **Possible duplicates** and `review.csv`, never merged until you say so (see [Possible duplicates](#possible-duplicates)).
 3. **Rules** (`rules.py`), first match wins: your own Google labels; your own keyword rules from the profile; recruiter titles; your employers (by email domain or company); your schools; names that are only relationship words ("Mom", "Mama ji"); words you typed into a phone contact's name ("Ravi Office", "Neha College", "Sharma ji Society"); service words ("Plumber", "Kirana Store"); then, from title and company, investors, founders and CXOs, consulting firms, big tech, and tech and AI leaders. With Claude off, anyone else with a job goes to Industry network (LinkedIn) or Work & business (phone), so only contacts with nothing but a name stay Unsorted.
 4. **Claude** (`classify.py`): the rest go to `claude -p` on your plan, 150 per batch, no tools, no MCP, no saved session. Each answer must name a known category and quote its evidence from the fields sent; evidence that is not in the fields drops to low confidence. If Claude fails on every try, the run stops instead of filing everyone as Unsorted. Answers are cached, so re-runs only pay for changes.
 5. **Your fixes**: `python -m contacts_sorter move <person_id> <category>` (person_id is the last column of `sorted.csv`). Fixes are stored per source contact and survive re-runs.
@@ -147,6 +161,14 @@ Open **Your profile** on the start screen: current and past employers (name, sho
 
 ## Measuring accuracy
 
+**On screen (recommended).** After a sort, press **Check accuracy**, then **Pick 200 contacts to label**. You see one contact at a time, **without the category the sorter gave them** (so it cannot anchor your answer), and press a number key for the right category, 0 for "can't tell" or S to skip. About 200 takes 15 to 20 minutes. The scorecard then shows, per category: its size, how many you checked, the share that was right and a 95% range (Wilson interval), against the 90% target: **Meets** only when the whole range is above 90%, **Below** when it is all under, **Unsure** in between, **Too few** under 5 labels. **+10** adds ten more from one category to narrow its range.
+
+How the sample is drawn: each category gets up to 10 labels first (all of it if smaller), then the rest of the budget by size. A plain random 200 would give a big category 60 labels and a small one 2. The overall "right category" figure re-weights each category by its real size, and gives no verdict below 30 labels. It also shows how many Unsorted contacts you could have placed (what the sorter misses), the precision of rules and of the AI separately, and the most common mistakes. Your own moves are neither sampled nor scored. Labels are kept per source contact in `data/gold.json`, so they survive re-sorts (the scorecard always scores the latest sort), never move anyone and are never sent anywhere. `python -m contacts_sorter scorecard` prints the same table.
+
+Two limits: 200 labels give each category a range of roughly plus or minus 15 to 25 points, enough to find a broken category, not to compare two close ones; and you are the judge, so the score measures agreement with you.
+
+**With a spreadsheet** (also compares rules alone with rules plus Claude):
+
 ```bash
 .venv/bin/python -m contacts_sorter gold-template --n 200   # writes gold.csv
 # fill the gold column with category keys from categories.json (about 20 minutes)
@@ -159,13 +181,13 @@ It compares rules alone with rules plus Claude against these targets: accuracy o
 
 - The Claude path has not been validated against real Claude output. The classifier is tested with a fake Claude. The structured-output field name (`structured_output`) has a text fallback, but a first real run should be small (`--max-send 50`, `CS_BATCH=50`).
 - No real Ollama model has been tested for accuracy or speed; tests use a fake local server.
-- `start.sh` has not been run on a Mac.
+- `start.sh` has not been run on a Mac. `install.ps1` and `install.bat` have been parse-checked and their Python detection tested with PowerShell 7 on Linux, not run end to end on Windows. The GitHub Actions workflow tests Windows and macOS with Python 3.9 and 3.13 once Actions are enabled for the repository.
 - Parsers are tested on hand-made files that follow the published formats, not on real exports. Report any "not a contacts file" error with the header row (not the data).
-- Accuracy is unmeasured until a gold set exists. The title rules are tested on hand-picked titles, including the traps (Product Owner, Vice President, Investor Relations, Executive Assistant to the CEO), not on a sample of real titles. The company lists for consulting and big tech are short and fixed; add your own with "Your own rules".
+- Accuracy is unmeasured until you label a sample (see [Measuring accuracy](#measuring-accuracy)). The title rules are tested on hand-picked titles, including the traps (Product Owner, Vice President, Investor Relations, Executive Assistant to the CEO), not on a sample of real titles. The company lists for consulting and big tech are short and fixed; add your own with "Your own rules".
 
 ## Files you keep private
 
-`data/`, `exports/`, `profile.json`, `settings.json` and `gold*.csv` are gitignored, so a fork or pull request will not pick them up by accident. Do not paste real rows into an issue; describe the problem with the header row and made-up values.
+`data/` (including `gold.json`, `merge_decisions.json` and `contacts.json`), `exports/`, `profile.json`, `settings.json` and `gold*.csv` are gitignored, so a fork or pull request will not pick them up by accident. Do not paste real rows into an issue; describe the problem with the header row and made-up values.
 
 ## Credits and license
 

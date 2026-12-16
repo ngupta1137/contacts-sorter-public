@@ -18,7 +18,8 @@ from . import events as ev
 from . import export
 from . import notes
 from .ingest import load_paths
-from .merge import Person, merge
+from .merge import Person, empty_decisions, merge
+from .model import Contact
 from .rules import Label, Rules, linkedin_name_only, tags_for
 
 Emit = Callable[[dict], None]
@@ -73,7 +74,7 @@ def run(inputs: list[str], categories: list[dict], profile: dict, data_dir: str,
         raise ValueError("No contacts found in " + ", ".join(inputs))
 
     emit({"type": "phase", "phase": "merge", "text": f"Merging {len(contacts)} contacts"})
-    m = merge(contacts, profile.get("region", "IN"))
+    m = merge(contacts, profile.get("region", "IN"), load_decisions(data_dir))
     log(m.summary(len(contacts)))
     emit({"type": "people", "people": [person_view(p) for p in m.people], "review": len(m.review),
           "files": [r.summary() for r in reports if r.fmt != "ignored"]})
@@ -140,10 +141,13 @@ def run(inputs: list[str], categories: list[dict], profile: dict, data_dir: str,
     if changes:
         log(f"Since your last sort ({changes['since'] or 'earlier'}): {len(changes['new'])} new, "
             f"{len(changes['changed'])} changed job, {changes['gone_count']} no longer in your exports")
+    # the parsed contacts, so a "same person" or "separate" answer can re-merge without a re-sort
+    _save(os.path.join(data_dir, "contacts.json"), [c.to_dict() for c in contacts])
     _save(os.path.join(data_dir, "state.json"), {
         "people": [p.to_dict() for p in m.people], "review": m.review, "machine_labels": machine,
         "labels": {k: v.to_dict() for k, v in labels.items()}, "inputs": inputs, "out": out_dir,
-        "events": bursts, "changes": changes, "sorted_at": dt.datetime.now().isoformat(timespec="minutes")})
+        "events": bursts, "changes": changes, "sorted_at": dt.datetime.now().isoformat(timespec="minutes"),
+        "ai": ai, "parts": parts(contacts, m.people), "common_names": m.common_names})
     counts = export.write_all(out_dir, m.people, labels, categories, m.review, extras(m.people, notes.load(data_dir)),
                               changes)
     emit({"type": "done", "counts": counts, "out": os.path.abspath(out_dir), "overrides": n_ov})
@@ -270,3 +274,120 @@ def name_event(data_dir: str, key: str, name: str, categories: list[dict], perso
     notes.save(data_dir, ann)
     _rewrite(data_dir, st, people, categories)
     return n
+
+
+# ---------- duplicates: your answers re-merge without a re-sort ----------
+
+def decisions_path(data_dir: str) -> str:
+    return os.path.join(data_dir, "merge_decisions.json")
+
+
+def load_decisions(data_dir: str) -> dict:
+    d = _load(decisions_path(data_dir), None) or empty_decisions()
+    return {"same": d.get("same", []), "different": d.get("different", [])}
+
+
+def parts(contacts: list[Contact], people: list[Person]) -> dict[str, list[str]]:
+    """Source contact -> [source, name, job] for people made of more than one contact,
+    so a card can offer "not this one: separate"."""
+    by = {c.id: c for c in contacts}
+    out = {}
+    for p in people:
+        if len(p.members) > 1:
+            for mid in p.members:
+                c = by.get(mid)
+                if c:
+                    out[mid] = [c.source, c.name, " at ".join(x for x in (c.title, c.company) if x)]
+    return out
+
+
+RANK = {"you": 0, "claude": 1, "local": 1, "rules": 2, "none": 4}
+CONF = {"high": 0, "medium": 1, "low": 2}
+
+
+def remerge(data_dir: str, categories: list[dict], profile: dict) -> dict:
+    """Merge again with your latest answers. Labels carry over for people whose contacts did
+    not change; a newly joined or split person gets the rules' answer, else the strongest
+    label one of their parts had. No model is called."""
+    st, _ = _state(data_dir)
+    raw = _load(os.path.join(data_dir, "contacts.json"))
+    if raw is None:
+        raise ValueError("Sort once more to turn on merging (this sort was made by an older version)")
+    contacts = [Contact.from_dict(d) for d in raw]
+    m = merge(contacts, profile.get("region", "IN"), load_decisions(data_dir))
+    old_people = [Person.from_dict(d) for d in st["people"]]
+    old_of = {mid: p.id for p in old_people for mid in p.members}
+    old_members = {p.id: p.members for p in old_people}
+    machine_old = {k: Label(**v) for k, v in st["machine_labels"].items()}
+    rules = Rules(profile, categories, fallback=not st.get("ai"))
+    machine: dict[str, Label] = {}
+    remap: dict[str, str] = {}
+    for p in m.people:
+        olds = list(dict.fromkeys(old_of[mid] for mid in p.members if mid in old_of))
+        for o in olds:
+            remap.setdefault(o, p.id)
+        if len(olds) == 1 and sorted(old_members[olds[0]]) == sorted(p.members) and olds[0] in machine_old:
+            machine[p.id] = machine_old[olds[0]]
+            continue
+        lab = rules.label(p)
+        if not lab:
+            prev = sorted((machine_old[o] for o in olds if o in machine_old and machine_old[o].primary != "unsorted"),
+                          key=lambda l: (RANK.get(l.by, 3), CONF.get(l.confidence, 3)))
+            if prev and rules.allowed(prev[0].primary, p):
+                lab = Label(prev[0].primary, prev[0].confidence, prev[0].evidence, prev[0].by, tags_for(p, profile))
+            elif linkedin_name_only(p):
+                lab = Label("unsorted", "low", "LinkedIn name only: nothing to sort on", "rules", tags_for(p, profile))
+            else:
+                lab = Label("unsorted", "low", "no rule matched", "none", tags_for(p, profile))
+        machine[p.id] = lab
+    labels = dict(machine)
+    apply_overrides(m.people, labels, _load(os.path.join(data_dir, "overrides.json"), {}))
+    events = [dict(b, ids=list(dict.fromkeys(remap.get(i, i) for i in b["ids"]))) for b in st.get("events", [])]
+    ch = st.get("changes")
+    if ch:
+        ch = dict(ch, new=list(dict.fromkeys(remap.get(i, i) for i in ch["new"])),
+                  changed={remap.get(k, k): v for k, v in ch["changed"].items()})
+    st.update({"people": [p.to_dict() for p in m.people], "review": m.review,
+               "machine_labels": {k: v.to_dict() for k, v in machine.items()},
+               "labels": {k: v.to_dict() for k, v in labels.items()}, "events": events, "changes": ch,
+               "parts": parts(contacts, m.people), "common_names": m.common_names})
+    _save(os.path.join(data_dir, "state.json"), st)
+    _rewrite(data_dir, st, m.people, categories)
+    return {"people": len(m.people), "review": len(m.review), "remap": remap}
+
+
+def decide(data_dir: str, key: str, verdict: str, categories: list[dict], profile: dict) -> dict:
+    """Answer one possible duplicate: "same" merges them, "different" stops suggesting them."""
+    if verdict not in ("same", "different"):
+        raise ValueError("Answer 'same' or 'different'")
+    st, _ = _state(data_dir)
+    item = next((r for r in st.get("review", []) if r.get("key") == key), None)
+    if not item:
+        raise ValueError("That suggestion is no longer in the latest sort")
+    a, b = item["members"]
+    d = load_decisions(data_dir)
+    if verdict == "same":
+        both = set(a) | set(b)
+        d["different"] = [p for p in d["different"] if not (set(p[0]) & both and set(p[1]) & both)]
+        d["same"].append(sorted(both))
+    else:
+        d["same"] = [g for g in d["same"] if not (set(g) & set(a) and set(g) & set(b))]
+        d["different"].append([sorted(a), sorted(b)])
+    _save(decisions_path(data_dir), d)
+    return remerge(data_dir, categories, profile)
+
+
+def separate(data_dir: str, person_id: str, member: str, categories: list[dict], profile: dict) -> dict:
+    """Take one source contact out of a merged person and keep them apart from now on."""
+    st, people = _state(data_dir)
+    p = next((x for x in people if x.id == person_id), None)
+    if not p:
+        raise ValueError("No such person")
+    if member not in p.members or len(p.members) < 2:
+        raise ValueError("That contact is not part of this merged person")
+    rest = [x for x in p.members if x != member]
+    d = load_decisions(data_dir)
+    d["same"] = [g for g in d["same"] if not (member in g and set(g) & set(rest))]
+    d["different"].append([[member], sorted(rest)])
+    _save(decisions_path(data_dir), d)
+    return remerge(data_dir, categories, profile)

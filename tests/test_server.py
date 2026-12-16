@@ -204,3 +204,44 @@ def test_saved_views_and_send_limit_validation(base):
         with pytest.raises(urllib.error.HTTPError) as e:
             call(url + "/api/sort", {"inputs": [str(tmp)], "max_send": bad})
         assert e.value.code == 400
+
+
+def test_accuracy_labelling_is_blind_and_duplicates_can_be_answered(base):
+    url, tmp = base
+    call(url + "/api/sort", {"demo": True})
+    wait_done(url)
+    r = call(url + "/api/gold/sample", {"n": 30})
+    assert r["added"] == 30 and r["left"] == 30
+    item = r["items"][0]
+    # the category the sorter chose is not sent to the labelling screen, so it cannot anchor you
+    assert not {"label", "labels", "primary", "evidence", "confidence", "by"} & set(item)
+    assert item["choices"] and "unsorted" not in item["choices"]
+    call(url + "/api/gold/label", {"person_id": item["id"], "gold": item["choices"][0]})
+    g = call(url + "/api/gold")
+    assert g["left"] == 29 and g["scorecard"]["labelled"] == 1
+    assert os.path.exists(tmp / "data" / "demo" / "gold.json")
+    for bad in ({"n": 0}, {"n": "200"}, {"n": 10, "category": "nope"}):
+        with pytest.raises(urllib.error.HTTPError) as e:
+            call(url + "/api/gold/sample", bad)
+        assert e.value.code == 400
+    with pytest.raises(urllib.error.HTTPError):
+        call(url + "/api/gold/label", {"person_id": item["id"], "gold": "unsorted"})
+
+    rv = call(url + "/api/review")
+    st = call(url + "/api/state")
+    assert len(rv["items"]) == st["review"]
+    assert len(rv["items"]) == 3                       # the demo seeds a family landline and two same names
+    landline = next(i for i in rv["items"] if i["kind"] == "shared_key")
+    res = call(url + "/api/merge", {"key": landline["key"], "verdict": "different"})
+    assert res["review"] == 2
+    same = next(i for i in call(url + "/api/review")["items"] if i["kind"] == "same_name")
+    res = call(url + "/api/merge", {"key": same["key"], "verdict": "same"})
+    assert res["review"] == 1 and res["people"] == len(st["people"]) - 1
+    st2 = call(url + "/api/state")
+    merged = next(p for p in st2["people"] if p["id"] not in {x["id"] for x in st["people"]})
+    assert sorted(merged["sources"]) == ["google", "linkedin"] and merged["id"] in st2["labels"]
+    assert all(m in st2["parts"] for m in merged["members"])
+    call(url + "/api/separate", {"person_id": merged["id"], "member": merged["members"][0]})
+    assert len(call(url + "/api/state")["people"]) == len(st["people"])
+    with pytest.raises(urllib.error.HTTPError):
+        call(url + "/api/merge", {"key": "r_missing", "verdict": "same"})

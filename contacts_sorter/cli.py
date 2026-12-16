@@ -7,6 +7,10 @@
   python -m contacts_sorter move <person_id> <category>   fix one label by hand (survives re-runs)
   python -m contacts_sorter gold-template --n 200         make gold.csv for you to label
   python -m contacts_sorter score gold.csv                M0 gate: rules vs rules+Claude
+  python -m contacts_sorter scorecard                     per-category precision from labels made on screen
+  python -m contacts_sorter duplicates                    list possible duplicates
+  python -m contacts_sorter merge <key> same|different    answer one (remembered for future sorts)
+  python -m contacts_sorter doctor                        check this computer can run it (writes nothing)
 """
 from __future__ import annotations
 
@@ -128,6 +132,37 @@ def cmd_score(a):
     print(score.report(res))
 
 
+def cmd_scorecard(a):
+    st, people = _state()
+    labels = {k: Label(**v) for k, v in st["labels"].items()}
+    g = score.load_gold(DATA)
+    if not g["labels"]:
+        sys.exit("No labels yet. Open the dashboard and press Check accuracy to label a sample.")
+    print(score.scorecard_text(score.scorecard(people, labels, g, load_categories(a.categories))))
+
+
+def cmd_duplicates(a):
+    st, _ = _state()
+    items = [r for r in st.get("review", []) if "key" in r]
+    if not items:
+        print("No possible duplicates" + (" (sort again to list them with this version)" if st.get("review") else ""))
+    for r in items:
+        print(f"{r['key']}  {' | '.join(r['names'])}  ({r['reason']})")
+
+
+def cmd_merge(a):
+    try:
+        res = pipeline.decide(DATA, a.key, a.verdict, load_categories(a.categories), load_profile(a.profile))
+    except ValueError as e:
+        sys.exit(str(e))
+    print(f"Done. {res['people']} people, {res['review']} possible duplicates left. Files in {DATA}/out updated.")
+
+
+def cmd_doctor(a):
+    from . import doctor
+    sys.exit(doctor.main(port=a.port))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="contacts_sorter", description="Sort contacts into categories, locally.")
     ap.add_argument("--categories", default=_default("categories.json"))
@@ -164,6 +199,17 @@ def main(argv=None):
     s = sub.add_parser("score", help="score labels against gold.csv")
     s.add_argument("gold")
     s.set_defaults(fn=cmd_score)
+    s = sub.add_parser("scorecard", help="accuracy per category from your on-screen labels")
+    s.set_defaults(fn=cmd_scorecard)
+    s = sub.add_parser("duplicates", help="list possible duplicates")
+    s.set_defaults(fn=cmd_duplicates)
+    s = sub.add_parser("merge", help="answer a possible duplicate: same or different")
+    s.add_argument("key")
+    s.add_argument("verdict", choices=["same", "different"])
+    s.set_defaults(fn=cmd_merge)
+    s = sub.add_parser("doctor", help="check Python, packages, port and optional helpers")
+    s.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8766)))
+    s.set_defaults(fn=cmd_doctor)
     a = ap.parse_args(argv)
     a.fn(a)
 
