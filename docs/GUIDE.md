@@ -190,6 +190,6 @@ It compares rules alone with rules plus Claude against these targets: accuracy o
 
 ## Credits and license
 
-MIT, see [LICENSE](../LICENSE). The design is adapted from [kairothq/claude-photo-sorter](https://github.com/kairothq/claude-photo-sorter) (MIT): local only, `claude -p` on your own plan, editable categories with a rule the model reads, and manual fixes that win.
+MIT, see [LICENSE](../LICENSE). Inspired by [kairothq/claude-photo-sorter](https://github.com/kairothq/claude-photo-sorter) by Divy Kairoth (MIT), whose design was the starting point: local only, `claude -p` on your own plan, editable categories with a rule the model reads, and manual fixes that win.
 
 Not affiliated with LinkedIn, Google or Anthropic. It reads export files you download yourself; it does not scrape or automate any website.

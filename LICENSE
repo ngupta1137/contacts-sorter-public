@@ -24,7 +24,10 @@ SOFTWARE.
 
 Credit
 
-The design of this project (local only, `claude -p` on the user's own plan,
-editable categories with a rule the model reads, manual fixes that win) was
-adapted from claude-photo-sorter (https://github.com/kairothq/claude-photo-sorter),
-Copyright (c) 2026 Divy Kairoth, released under the MIT License.
+Contacts Sorter was inspired by claude-photo-sorter
+(https://github.com/kairothq/claude-photo-sorter) by Divy Kairoth. Its design was
+the starting point: local only, `claude -p` on the user's own plan, editable
+categories with a rule the model reads, and manual fixes that win. A few small
+dashboard helpers (the light and dark theme switch, the toast message) follow that
+project's code, which is released under the MIT License:
+Copyright (c) 2026 Divy Kairoth.
