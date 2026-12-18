@@ -10,6 +10,8 @@ authors:
   - family-names: Gupta
     given-names: Nitin
 version: 1.0.0
+doi: 10.5281/zenodo.25396802
+date-released: 2026-12-18
 license: MIT
 repository-code: "https://github.com/ngupta1137/contacts-sorter-public"
 keywords:
