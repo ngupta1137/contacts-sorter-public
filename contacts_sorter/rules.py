@@ -13,6 +13,7 @@ import re
 from dataclasses import asdict, dataclass, field
 
 from .merge import Person
+from .model import ADDRESS_BOOKS, NAME_ONLY_SOURCES, PERSONAL_SOURCES
 from .normalize import name_tokens
 
 
@@ -143,8 +144,10 @@ def tags_for(p: Person, profile: dict | None = None) -> list[str]:
         if re.search(pat, t, re.I):
             tags.append("function:" + name)
             break
-    if "linkedin" in p.sources and ({"google", "phone"} & set(p.sources)):
+    if "linkedin" in p.sources and (ADDRESS_BOOKS & set(p.sources)):
         tags.append("how:In your phone and on LinkedIn")
+    if "facebook" in p.sources:
+        tags.append("how:Facebook friend")
     year = int(p.connected_on[:4]) if p.connected_on[:4].isdigit() else None
     if year:
         tags.append(f"connected:{year}")
@@ -157,12 +160,12 @@ def tags_for(p: Person, profile: dict | None = None) -> list[str]:
 
 
 def kinds(p: Person) -> set[str]:
-    """Which category sets apply: LinkedIn contacts get professional categories, phone
-    (Google) contacts get personal ones, someone in both gets both."""
+    """Which category sets apply: LinkedIn contacts get professional categories, phone,
+    Google, Outlook, Telegram and Facebook contacts get personal ones, someone in both gets both."""
     k = set()
     if "linkedin" in p.sources:
         k.add("linkedin")
-    if {"google", "phone"} & set(p.sources) or not p.sources:
+    if PERSONAL_SOURCES & set(p.sources) or not p.sources:
         k.add("phone")
     return k
 
@@ -293,7 +296,14 @@ class Rules:
 
 
 def linkedin_name_only(p: Person) -> bool:
-    """A LinkedIn-only contact with nothing but a name (every export after 20 Dec 2026).
-    Claude may not infer from names, so sending these would cost money and privacy for
-    a guaranteed Unsorted. They are filed as Unsorted locally and never sent."""
-    return p.sources == ["linkedin"] and not (p.company or p.title or p.emails or p.groups)
+    """A LinkedIn or Facebook contact with nothing but a name (every LinkedIn export after
+    20 Dec 2026, and every Facebook friend not also in an address book). No model may infer
+    from names, so sending these would cost money and privacy for a guaranteed Unsorted.
+    They are filed as Unsorted locally and never sent."""
+    return bool(p.sources) and set(p.sources) <= NAME_ONLY_SOURCES \
+        and not (p.company or p.title or p.emails or p.groups)
+
+
+def name_only_reason(p: Person) -> str:
+    src = " or ".join(s.capitalize() if s != "linkedin" else "LinkedIn" for s in sorted(p.sources))
+    return f"{src} name only: nothing to sort on"

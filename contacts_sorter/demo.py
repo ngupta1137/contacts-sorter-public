@@ -101,13 +101,24 @@ def write_exports(folder: str, n_linkedin: int = 110, n_google: int = 70, seed: 
         w.writerows(li_rows)
 
     g_rows = []
-    phone = iter(range(9810010000, 9810099999, 37))
+    # 555-0100 to 555-0199 is reserved for fiction in every North American area code, so no
+    # demo number can belong to a real person. 5 area codes give 500 numbers.
+    phone = iter([f"+1 {a} 555 {n:04d}" for a in (202, 213, 312, 415, 617) for n in range(100, 200)])
 
     def ph():
-        n = str(next(phone))
-        return f"+91 {n[:5]} {n[5:]}"
+        try:
+            return next(phone)
+        except StopIteration:
+            raise ValueError("The demo has 500 fictional phone numbers; ask for fewer Google contacts") from None
     for f, l, email, co, title in shared:                 # same people as LinkedIn: merged by email
         g_rows.append([f, l, "* myContacts", email, ph(), "", ""])
+    # possible duplicates for the review screen: the same name saved without a shared email or
+    # number, and two relatives on one landline (never merged on its own)
+    for f, l, url, email, co, title, _ in [r for r in li_rows if r[4]][3:5]:
+        g_rows.append([f, l, "* myContacts", "", ph(), co, ""])
+    land = ph()
+    g_rows.append(["Ravi", "Kumar", "* myContacts ::: Family", "", land, "", ""])
+    g_rows.append(["Sunita", "Kumar", "* myContacts ::: Family", "", land, "", ""])
     for nm in FAMILY:
         g_rows.append([nm, "", "* myContacts ::: * starred", "", ph(), "", ""])
     for nm in SERVICES + COMMUNITY:

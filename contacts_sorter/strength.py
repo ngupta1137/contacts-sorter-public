@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 
 from .merge import Person
+from .model import ADDRESS_BOOKS
 from .rules import Label
 
 TOP_N = 150
@@ -21,7 +22,7 @@ def score(p: Person, lab: Label | None, extra: dict | None = None, today: dt.dat
     extra = extra or {}
     today = today or dt.date.today()
     pts: list[tuple[int, str]] = []
-    if "linkedin" in p.sources and ({"google", "phone"} & set(p.sources)):
+    if "linkedin" in p.sources and (ADDRESS_BOOKS & set(p.sources)):
         pts.append((25, "in your phone and on LinkedIn"))
     if p.phones:
         pts.append((10, "you saved their number"))

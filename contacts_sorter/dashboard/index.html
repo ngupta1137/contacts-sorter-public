@@ -21,7 +21,26 @@
 <main>
   <section class="setup card" id="setup">
     <h1>Sort your contacts into categories</h1>
-    <p class="sub">Put your LinkedIn <code>Connections.csv</code>, Google <code>contacts.csv</code> and phone <code>.vcf</code> files in one folder, then paste its path.</p>
+    <p class="sub">Put your exports (LinkedIn, Google, phone, Outlook, Telegram, Facebook) in one folder, then paste its path. A downloaded <code>.zip</code> works too: paste the path of the .zip file.</p>
+    <details class="profile guide" id="guideBox">
+      <summary><b>Add contacts</b> <span>how to get each export. Every file is read on this computer only.</span></summary>
+      <dl class="guide-list">
+        <dt>LinkedIn</dt>
+        <dd>Settings &gt; Data privacy &gt; Get a copy of your data &gt; Connections. You get <code>Connections.csv</code>, or a .zip that holds it.</dd>
+        <dt>Google Contacts (and Android phones that sync to Google)</dt>
+        <dd>contacts.google.com &gt; Export &gt; Google CSV.</dd>
+        <dt>iPhone or Android phone</dt>
+        <dd>iPhone: iCloud.com &gt; Contacts &gt; Export vCard, or share contacts from the Contacts app. Android: Contacts &gt; Fix &amp; manage &gt; Export to file. You get a <code>.vcf</code> file.</dd>
+        <dt>Outlook / Hotmail</dt>
+        <dd>Outlook.com: People &gt; Manage contacts &gt; Export contacts &gt; Export. You get a <code>.csv</code> file. Outlook exports in other languages may use other column names and are not read yet.</dd>
+        <dt>Telegram</dt>
+        <dd>Telegram Desktop: Settings &gt; Advanced &gt; Export Telegram data. Tick only <b>Contacts list</b>, choose <b>Machine-readable JSON</b>, then Export. Use the <code>result.json</code> file. You get names as you saved them, and phone numbers.</dd>
+        <dt>Facebook</dt>
+        <dd>Accounts Center &gt; Your information and permissions &gt; Download your information. Choose only the friends and contacts information, format <b>JSON</b>, all time. Paste the path of the .zip or the unzipped folder. You get your friends' names (nothing else), and the contacts uploaded from your phone if contact sync was ever on. Facebook-only friends have just a name, so they go to Unsorted and are never sent to any AI; they become useful when you confirm them as the same person as a phone or Google contact under Possible duplicates.</dd>
+        <dt>Not supported</dt>
+        <dd>WhatsApp has no contact export (it uses your phone's contacts, so export those). Instagram exports hold usernames, not contacts. Nothing here signs in to any of these services.</dd>
+      </dl>
+    </details>
     <div class="row">
       <input id="inPath" type="text" placeholder="/Users/you/Downloads/contacts-exports" autocomplete="off" spellcheck="false" aria-label="Folder with your exports">
       <button class="btn solid" id="btnStart">Start sorting</button>
@@ -62,7 +81,7 @@
     <div class="kpi"><h3>By rules</h3><b id="kRules">0</b><small>free, instant</small></div>
     <div class="kpi"><h3>By AI</h3><b id="kClaude">0</b><small>Claude or local model, quoted evidence</small></div>
     <div class="kpi"><h3>Unsorted</h3><b id="kUnsorted">0</b><small>yours to triage</small></div>
-    <div class="kpi"><h3>Possible duplicates</h3><b id="kReview">0</b><small>not merged, see review.csv</small></div>
+    <button class="kpi kbtn" id="kReviewBox" title="Review possible duplicates"><h3>Possible duplicates</h3><b id="kReview">0</b><small>not merged: click to review</small></button>
     <div class="phases" id="phases">
       <span data-p="read">Read</span><span data-p="merge">Merge</span><span data-p="rules">Rules</span><span data-p="claude">AI</span><span data-p="write">Files</span>
     </div>
@@ -79,9 +98,10 @@
     <button class="btn ghost" id="btnDelView" hidden>Delete view</button>
     <button class="btn ghost" id="btnMap" hidden>Network map</button>
     <button class="btn ghost" id="btnTop" hidden>Top 150</button>
+    <button class="btn ghost" id="btnAccuracy" hidden>Check accuracy</button>
     <button class="btn ghost" id="btnEvents" hidden>Possible events</button>
     <span class="spacer"></span>
-    <span class="legend"><i class="src li"></i>LinkedIn <i class="src go"></i>Google or phone <i class="src both"></i>Both</span>
+    <span class="legend"><i class="src li"></i>LinkedIn <i class="src go"></i>Phone, Google, Outlook, Telegram or Facebook <i class="src both"></i>Both</span>
     <button class="btn ghost" id="btnReplay" hidden>Replay</button>
     <span class="out" id="outPath"></span>
   </section>

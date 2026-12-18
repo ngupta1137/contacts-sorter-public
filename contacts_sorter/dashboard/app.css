@@ -157,6 +157,9 @@ main { padding: 16px 20px 40px; max-width: 1500px; margin: 0 auto; display: flex
 .prow .fine { margin: 0; }
 @media (max-width: 700px) { .pgrid { grid-template-columns: minmax(0, 1fr); } }
 .profile { scroll-margin-top: 76px; }
+.guide-list { margin: 10px 0 2px; font-size: 13.5px; }
+.guide-list dt { font-weight: 600; margin-top: 8px; }
+.guide-list dd { margin: 2px 0 0; color: var(--muted); }
 
 /* bulk triage */
 .bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: -4px 0 14px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 11px; font-size: 13.5px; }
@@ -204,3 +207,21 @@ main { padding: 16px 20px 40px; max-width: 1500px; margin: 0 auto; display: flex
 .mbar i { display: block; height: 100%; background: #3d7dd8; border-radius: 5px; }
 .mrow em { font-style: normal; color: var(--muted); text-align: right; }
 .chg { background: color-mix(in srgb, #c9a227 18%, transparent); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; margin-bottom: 12px; }
+
+/* duplicates and accuracy */
+.kbtn { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.kbtn:hover { border-color: var(--accent, #3d7dd8); }
+.dupsides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+.dupside { border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-width: 0; overflow-wrap: anywhere; }
+.drawer .dupside dl { display: block; margin: 6px 0 0; font-size: 12px; }
+.drawer .dupside dd { margin: 0 0 4px; }
+.part { align-items: center; justify-content: space-between; font-size: 12.5px; margin-bottom: 6px; gap: 8px; }
+.goldgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 12px 0; }
+.goldgrid .btn { text-align: left; }
+table.score { width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0 12px; }
+table.score th, table.score td { text-align: left; padding: 5px 4px; border-bottom: 1px solid var(--line); }
+table.score td:not(:first-child), table.score th { white-space: nowrap; }
+table.score .btn { padding: 1px 6px; font-size: 11px; }
+tr.v-below td:nth-child(6) { color: #c2410c; font-weight: 600; }
+tr.v-meets td:nth-child(6) { color: #2a9d8f; font-weight: 600; }
+tr.v-too_few td:nth-child(6), tr.v-unclear td:nth-child(6) { color: var(--muted); }

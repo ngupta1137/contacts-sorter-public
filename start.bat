@@ -2,6 +2,7 @@
 rem One command on Windows (PowerShell or Command Prompt): set up once, then open the dashboard.
 rem   .\start.bat           your own exports
 rem   .\start.bat --demo    fictional contacts, simulated Claude
+rem   .\start.bat --check   check this computer can run it (Python, packages, port)
 setlocal
 cd /d "%~dp0"
 set "PY="
@@ -15,6 +16,10 @@ if not defined PY (
 if errorlevel 1 (
   echo Python 3.9 or newer is needed.
   exit /b 1
+)
+if "%~1"=="--check" (
+  if exist ".venv\Scripts\python.exe" ( ".venv\Scripts\python.exe" -m contacts_sorter.doctor ) else ( %PY% -m contacts_sorter.doctor )
+  exit /b
 )
 if not exist ".venv\Scripts\python.exe" (
   echo First run: installing into .venv\ ...

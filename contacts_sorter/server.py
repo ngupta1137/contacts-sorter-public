@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlparse
 
 from . import classify as cl
 from . import demo, pipeline
-from . import local_model, notes, strength
+from . import local_model, notes, score, strength
 from . import profile as prof
 
 STATIC = os.path.join(os.path.dirname(__file__), "dashboard")
@@ -89,6 +89,8 @@ class App:
             "mode": self.mode, "categories": self.categories(), "running": self.job.running,
             "run_id": self.job.run_id, "people": people, "labels": st["labels"] if st else {},
             "review": len(st["review"]) if st else 0, "out": st.get("out") if st else None,
+            "parts": (st or {}).get("parts", {}),
+            "gold": self._gold_counts(st),
             "inputs": st.get("inputs") if st else [], "has_profile": os.path.exists(self.profile_path),
             **self._bookkeeping(st),
             "local_models": local_model.models(),
@@ -102,7 +104,7 @@ class App:
         mode = "demo" if body.get("demo") else "real"
         inputs = [os.path.expanduser(p) for p in body.get("inputs", []) if p.strip()]
         if mode == "real" and not inputs:
-            raise ValueError("Give the folder that holds your Connections.csv or Google contacts.csv")
+            raise ValueError("Give the folder or .zip that holds your exports (LinkedIn, Google, phone, Outlook, Telegram or Facebook)")
         for p in inputs:
             if not os.path.exists(p):
                 raise ValueError(f"Not found: {p}")
@@ -234,6 +236,83 @@ class App:
         ids = next((b["ids"] for b in st.get("events", []) if b["key"] == body.get("key")), [])
         return {"ok": True, "tagged": n, "strength": self._after(ids)}
 
+    # ---------- duplicates ----------
+    def _people(self):
+        from .rules import Label
+        st, people = pipeline._state(self.data_dir())
+        return st, people, {k: Label(**v) for k, v in st["labels"].items()}
+
+    def review(self) -> dict:
+        st, people, _ = self._people()
+        by = {p.id: p for p in people}
+        items = []
+        for r in st.get("review", []):
+            if "key" not in r or not all(i in by for i in r["ids"]):
+                continue                          # a sort from an older version: sort again to answer these
+            items.append({"key": r["key"], "kind": r["kind"], "reason": r["reason"],
+                          "people": [pipeline.person_view(by[i]) for i in r["ids"]]})
+        return {"items": items, "common_names": st.get("common_names", 0)}
+
+    def decide(self, body: dict):
+        self._busy()
+        res = pipeline.decide(self.data_dir(), body.get("key", ""), body.get("verdict", ""), self.categories(),
+                              self.profile(self.mode))
+        return {"ok": True, "people": res["people"], "review": res["review"]}
+
+    def separate(self, body: dict):
+        self._busy()
+        res = pipeline.separate(self.data_dir(), body.get("person_id", ""), body.get("member", ""), self.categories(),
+                                self.profile(self.mode))
+        return {"ok": True, "people": res["people"], "review": res["review"]}
+
+    # ---------- accuracy scorecard ----------
+    def _gold_counts(self, st) -> dict:
+        if not st:
+            return {"labelled": 0, "queued": 0}
+        g = score.load_gold(self.data_dir())
+        return {"labelled": len(g["labels"]), "queued": len(g["queue"])}
+
+    def gold(self) -> dict:
+        from .rules import Rules
+        _, people, labels = self._people()
+        g = score.load_gold(self.data_dir())
+        q = score.queue(people, g)
+        rules = Rules({}, self.categories())
+        cats = [c for c in self.categories() if c["key"] != "unsorted"]
+        # blind: the category the sorter gave is NOT sent, so it cannot anchor your answer
+        items = [dict(pipeline.person_view(p), choices=[c["key"] for c in cats if rules.allowed(c["key"], p)])
+                 for p in q[:50]]
+        return {"items": items, "left": len(q), "labelled": sum(1 for p in people if score.gold_of(g, p)),
+                "scorecard": score.scorecard(people, labels, g, self.categories())}
+
+    def gold_sample(self, body: dict):
+        self._busy()
+        n = body.get("n", 200)
+        if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= 2000:
+            raise ValueError("Choose 1 to 2000 contacts to label")
+        cat = body.get("category") or None
+        if cat and cat not in {c["key"] for c in self.categories()}:
+            raise ValueError(f"Unknown category {cat!r}")
+        _, people, labels = self._people()
+        g = score.load_gold(self.data_dir())
+        added = score.sample(people, labels, g, n, cat)
+        score.save_gold(self.data_dir(), g)
+        return dict(self.gold(), added=added)
+
+    def gold_label(self, body: dict):
+        self._busy()
+        _, people, _ = self._people()
+        p = next((x for x in people if x.id == body.get("person_id")), None)
+        if not p:
+            raise ValueError("No such person")
+        v = body.get("gold", "")
+        if not isinstance(v, str):
+            raise ValueError("Bad label")
+        g = score.load_gold(self.data_dir())
+        score.set_gold(g, p, v, {c["key"] for c in self.categories()})
+        score.save_gold(self.data_dir(), g)
+        return {"ok": True}
+
     def move(self, body: dict):
         p = pipeline.move(self.data_dir(), body.get("person_id", ""), body.get("category", ""), self.categories())
         return {"ok": True, "name": p.name, "strength": self._after([p.id])}
@@ -269,6 +348,11 @@ def make_handler(app: App):
                 return self._json(app.state())
             if u.path == "/api/profile":
                 return self._json(app.get_profile())
+            if u.path in ("/api/review", "/api/gold"):
+                try:
+                    return self._json(app.review() if u.path == "/api/review" else app.gold())
+                except ValueError as e:
+                    return self._json({"ok": False, "error": str(e)}, 400)
             if u.path == "/api/events":
                 q = parse_qs(u.query)
                 n = int(q.get("since", ["0"])[0])
@@ -298,7 +382,8 @@ def make_handler(app: App):
                 if u == "/api/profile":
                     return self._json(app.save_profile(body))
                 routes = {"/api/views": app.save_views, "/api/move_many": app.move_many, "/api/tag": app.tag, "/api/note": app.note,
-                          "/api/event": app.name_event}
+                          "/api/event": app.name_event, "/api/merge": app.decide, "/api/separate": app.separate,
+                          "/api/gold/sample": app.gold_sample, "/api/gold/label": app.gold_label}
                 if u in routes:
                     return self._json(routes[u](body))
                 return self._send(404, b"not found", "text/plain")

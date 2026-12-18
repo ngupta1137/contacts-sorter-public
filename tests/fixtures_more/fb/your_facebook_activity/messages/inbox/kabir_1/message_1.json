@@ -1,0 +1,16 @@
+{
+ "participants": [
+  {
+   "name": "Kabir Sethi"
+  },
+  {
+   "name": "You"
+  }
+ ],
+ "messages": [
+  {
+   "sender_name": "Kabir Sethi",
+   "content": "hi"
+  }
+ ]
+}
