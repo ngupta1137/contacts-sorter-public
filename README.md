@@ -1,5 +1,7 @@
 # Contacts sorter
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25396802.svg)](https://doi.org/10.5281/zenodo.25396802)
+
 Thousands of contacts across LinkedIn, your phone, Google, Outlook, Telegram and Facebook, and no idea who is who? This tool reads the export files you download from those services, merges duplicates, and sorts everyone into categories such as Current colleagues, Recruiters, Founders, Family and Services. You review the result on a local dashboard and get clean files back.
 
 **It runs on your own computer. By default no contact leaves it.** It never signs in to, writes to or scrapes any service.
@@ -83,5 +85,5 @@ This tool gets better with real use. Please tell us what works, what breaks and 
 
 - **Status:** a personal project, provided as is under the MIT license. It has automated tests on fictional data on Windows, Mac and Linux, and has been used on real exports on Windows. Accuracy on your contacts is not measured until you use **Check accuracy**. See [what is not tested](docs/GUIDE.md#what-is-not-tested).
 - **Command line, all options, how the rules work, accuracy measurement:** [full guide](docs/GUIDE.md).
-- **Citing it:** GitHub's **Cite this repository** button (right sidebar) gives a ready citation from [`CITATION.cff`](CITATION.cff).
+- **Citing it:** GitHub's **Cite this repository** button (right sidebar) gives a ready citation from [`CITATION.cff`](CITATION.cff). Every release is archived on Zenodo under DOI [10.5281/zenodo.25396802](https://doi.org/10.5281/zenodo.25396802), which always points to the latest version.
 - **Credits:** the design is adapted from [kairothq/claude-photo-sorter](https://github.com/kairothq/claude-photo-sorter) (MIT). Not affiliated with LinkedIn, Google, Microsoft, Telegram, Meta or Anthropic.
