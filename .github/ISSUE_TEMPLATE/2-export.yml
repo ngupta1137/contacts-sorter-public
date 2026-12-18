@@ -1,0 +1,31 @@
+name: My export was not recognised
+description: A contacts file was skipped, read wrongly, or reported as "not a contacts file".
+labels: [import]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste real contacts here.** The header row and made-up values are all we need.
+  - type: dropdown
+    id: source
+    attributes:
+      label: Where is the file from?
+      options: [LinkedIn, Google Contacts, iPhone or Android (vCard), Outlook, Telegram, Facebook, Other]
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: File name
+      placeholder: Connections.csv
+  - type: textarea
+    id: header
+    attributes:
+      label: Header row only (first line of the file)
+      render: text
+  - type: textarea
+    id: message
+    attributes:
+      label: What the sorter printed about this file
+      placeholder: "Connections.csv [linkedin]: 0 of 120 rows loaded, 120 skipped"
+      render: text

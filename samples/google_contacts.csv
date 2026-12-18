@@ -1,0 +1,11 @@
+﻿First Name,Middle Name,Last Name,Phonetic First Name,Nickname,Name Prefix,Name Suffix,Notes,Labels,E-mail 1 - Label,E-mail 1 - Value,E-mail 2 - Label,E-mail 2 - Value,Phone 1 - Label,Phone 1 - Value,Phone 2 - Label,Phone 2 - Value,Organization Name,Organization Title,Website 1 - Label,Website 1 - Value
+Aarti,,Mehra,,,,,,* myContacts,,aarti.mehra@northwind.example,,,,+1 202-555-0111,,,Northwind,,,
+Mom,,,,,,,,* myContacts ::: * starred,,,,,,(202) 555-0122,,,,,,
+Ramesh,,Plumber,,,,,,* myContacts,,,,,,202 555 0133,,,,,,
+Priya,,Nair,,,,,"Lives in Pune, call on Sundays",* myContacts ::: Family,,,,,,+1-202-555-0144,,,,,,
+Office,,Landline,,,,,,,,,,,,+1 202-555-0100,,,,,,
+Vikram,,Bose,,,,,,,,,,,,+1 202-555-0100,,,,,,
+Kabir,,Sethi,,,,,,* myContacts,,kabir@talentbridge.example ::: kabir_sethi_fict@gmail.com,,,,+1 202-555-0155,,,,,,
+Neha,,Gill,,,,,,* myContacts,,neha_gill_fict@gmail.com,,,,+1 202-555-0166,,,,,,
+,,,,,,,,* myContacts,,,,,,,,,,,,
+,,,,Chotu Kirana Store,,,,,,,,,,+1 202-555-0177,,,,,,

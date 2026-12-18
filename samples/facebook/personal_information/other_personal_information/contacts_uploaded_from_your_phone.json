@@ -1,0 +1,32 @@
+{
+ "address_book_v2": {
+  "address_book": [
+   {
+    "name": "Mom",
+    "details": [
+     {
+      "contact_point": "+1 202-555-0122"
+     }
+    ],
+    "created_timestamp": 1500000000
+   },
+   {
+    "name": "Ramesh Plumber",
+    "details": [
+     {
+      "contact_point": "202 555 0133"
+     },
+     {
+      "contact_point": "ramesh@plumbing.example"
+     }
+    ],
+    "created_timestamp": 1500000000
+   },
+   {
+    "name": "",
+    "details": [],
+    "created_timestamp": 1500000000
+   }
+  ]
+ }
+}

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Full guide
+    url: https://github.com/ngupta1137/contacts-sorter-public/blob/main/docs/GUIDE.md
+    about: Every option, how the sorting works and the privacy model.

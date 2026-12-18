@@ -1,203 +1,86 @@
 # Contacts sorter
 
-Sort your LinkedIn connections and Google contacts (including phone contacts that sync to Google, and vCard files) into categories such as Current colleagues, Recruiters, Family and Services. It runs on your own computer and writes plain files. It never writes back to LinkedIn, Google or your phone.
+Thousands of contacts across LinkedIn, your phone, Google, Outlook, Telegram and Facebook, and no idea who is who? This tool reads the export files you download from those services, merges duplicates, and sorts everyone into categories such as Current colleagues, Recruiters, Founders, Family and Services. You review the result on a local dashboard and get clean files back.
 
-**By default no contact leaves your computer.** Sorting uses local rules, and anything they cannot place goes to Unsorted for you to file in the dashboard. Two optional helpers exist: a local AI model through Ollama (stays on your computer) and Claude (sends minimized fields to Anthropic, off unless you create a settings file). See [Privacy model](#privacy-model) before you switch either on.
+**It runs on your own computer. By default no contact leaves it.** It never signs in to, writes to or scrapes any service.
 
 ![The dashboard sorting fictional contacts](docs/preview.gif)
 
-<sub>Demo mode: every contact is fictional and Claude is simulated.</sub>
+<sub>Demo mode: every contact is fictional.</sub>
 
-**Status: personal project, provided as is (see [LICENSE](LICENSE)).** Parsers, merging, rules, the local model path, the Claude classifier and the dashboard are covered by 141 automated tests on fictional data, run on Linux. It has been used on Windows. Accuracy on real exports has not been measured, the Claude path has not been validated against real Claude output, and nothing has been tested on a Mac. See [What is not tested](#what-is-not-tested). Issues and pull requests are welcome, with no promise of a response time; see [CONTRIBUTING.md](CONTRIBUTING.md).
+## What it does for you
 
-## What you need
+- **Sorts your whole network into categories.** Professional ones for LinkedIn (colleagues, clients, founders and CXOs, investors, consulting, big tech, tech and AI leaders, recruiters, school) and personal ones for phone contacts (family, friends, services, community). You can edit the categories and add your own rules.
+- **Reads six sources, and .zip files as they come.** LinkedIn, Google Contacts (phone contacts that sync to Google), iPhone or Android vCard files, Outlook, Telegram and Facebook.
+- **Finds the same person across sources.** Merges only on an exact email, phone or LinkedIn URL with a compatible name. Anything less certain is shown to you as a possible duplicate to confirm or reject.
+- **Live dashboard.** Watch contacts land in their category, click anyone to see why, move them, tag them, add a note and a follow-up date, act on many at once, and save searches as views.
+- **Your strongest 150.** A transparent relationship score that ranks who matters most, with the reasons shown.
+- **Spot changes.** Sort again with a newer export to see who is new and who changed jobs.
+- **Possible events.** Days you connected with many people at once (a conference, an offsite), named from your calendar file if you add one.
+- **Network map.** Your top companies, functions, seniority and connection years at a glance.
+- **Check its accuracy.** Label a sample yourself and get a per-category scorecard.
+- **Take it anywhere.** `sorted.csv`, a CRM-ready `crm.csv`, a Google Contacts import file and one vCard per category.
+- **Optional AI for the leftovers.** A local model on your own computer (Ollama), or Claude. Both are off by default; see [Privacy](#privacy-in-one-minute).
 
-- **Python 3.9 or newer.** Windows: install from [python.org](https://www.python.org/downloads/) and tick "Add python.exe to PATH". Mac: `xcode-select --install` gives you `python3`.
-- **Git**, or download the ZIP from the green Code button on GitHub.
-- Your exports (see [Getting your exports](#getting-your-exports)). Nothing else. Claude Code and Ollama are only needed for the optional helpers.
+## Get started in 5 minutes
 
-## Install on Windows (one double-click)
+**You need** Python 3.9 or newer ([python.org](https://www.python.org/downloads/); on Windows tick "Add python.exe to PATH"; on a Mac run `xcode-select --install`). Nothing else.
 
-Download the ZIP from the green Code button, unzip it, and double-click **`install.bat`**. It finds Python 3.9 or newer (and offers to install Python 3.13 for your user only with `winget` if there is none, after you type Y), creates `.venv\`, installs the one package it needs, adds a **Contacts Sorter** shortcut to your Desktop and Start menu, runs the setup check and opens the dashboard. It needs no admin rights. Windows may show "Windows protected your PC" because the script is not signed: choose **More info > Run anyway** only after reading [`install.ps1`](install.ps1); it is about 130 lines. Run it again to update: your `data\`, `exports\`, `profile.json` and `settings.json` are kept.
+**1. Download.** Click the green **Code** button on this page, then **Download ZIP**, and unzip it. (Or `git clone https://github.com/ngupta1137/contacts-sorter-public.git`.)
 
-## Setup check (Mac, Windows, Linux)
+**2. Start it.**
 
-`./start.sh --check` or `.\start.bat --check` reports, without starting anything: Python version, whether the packages are installed, whether the results folder is writable, whether port 8766 is free, whether Ollama is running, and whether Claude is allowed and installed. It works before the first install, prints OK, WARN, FAIL or INFO per line, and exits with an error if anything would stop the sorter. Paste its output (it holds no contact data) into an issue if something does not work.
+| Windows | Mac or Linux |
+|---|---|
+| Double-click **`install.bat`** in the unzipped folder. It sets everything up, adds a **Contacts Sorter** shortcut and opens the dashboard. If Windows says "Windows protected your PC", choose **More info > Run anyway** (the script is not signed; you can read [`install.ps1`](install.ps1) first). | Open Terminal in the folder and run `./start.sh` |
 
-## The dashboard
+The dashboard opens in your browser at `http://127.0.0.1:8766`. The first start takes a minute while it installs.
 
-**Mac or Linux**
+**3. Try it with no data of your own.** Press **Watch the demo**, or paste the full path of this project's **`samples`** folder and press **Start sorting**. The samples are fictional files in every supported format.
 
-```bash
-git clone https://github.com/ngupta1137/contacts-sorter-public.git
-cd contacts-sorter-public
-./start.sh --demo      # first run installs into .venv/, then opens http://127.0.0.1:8766
-./start.sh             # same, for your own exports
-```
+**4. Tell it about you.** Press **Your profile** and add your current and past employers, your schools and your phone's country. This is what lets it recognise your colleagues and classmates. It stays on your computer.
 
-**Windows (PowerShell or Command Prompt)**
+**5. Sort your own contacts.** Download your exports (next section), put them in one folder, paste that folder's path and press **Start sorting**.
 
-```powershell
-git clone https://github.com/ngupta1137/contacts-sorter-public.git
-cd contacts-sorter-public
-.\start.bat --demo
-.\start.bat
-```
+**6. Review and fix.** Click a contact to see the evidence, use **Move to** to fix it (your fixes are remembered), and check **Possible duplicates** at the top. Your results are in the folder shown on screen (`data/out/`).
 
-On Windows the command-line tools below are `.venv\Scripts\python.exe -m contacts_sorter ...` instead of `.venv/bin/python -m contacts_sorter ...`.
+When you are done, close the terminal window that opened with the dashboard so it stops.
 
-If it does not open: port busy, add `--port 8767` (`./start.sh --demo --port 8767` or `.\start.bat --demo --port 8767`). The page says "Server not reachable": the terminal running the start script was closed or shows an error. When you are done, close that terminal window (or press Ctrl+C) so the server stops.
-
-Paste the folder holding your exports and press **Start sorting**, or press **Watch the demo**. Contacts start in **Incoming** and fly into their category as each decision lands: rules first (instant), then Claude batch by batch. Each chip shows its source (LinkedIn, Google, both), a confidence dot, and who decided (rule, Claude, you). Click a contact to see the evidence and **Move to** another category; the fix is remembered and the files are rewritten. **Replay** re-runs the animation for screen recording (`?d=3` slows it down). Light and dark mode. The server listens on 127.0.0.1 only and refuses other hosts and cross-site requests.
-
-## Quick start (command line, Mac or Linux; on Windows use `.venv\Scripts\python.exe` and `copy`)
-
-```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-cp profile.example.json profile.json     # add your employers and schools (stays on your computer)
-mkdir exports                            # put your exports (or their .zip files) here
-.venv/bin/python -m contacts_sorter sort exports/                # rules only, nothing sent
-.venv/bin/python -m contacts_sorter preview                      # exactly what Claude would see
-.venv/bin/python -m contacts_sorter sort exports/ --with-claude  # only if settings.json allows Claude
-```
-
-Results land in `data/out/`: `sorted.csv` (everyone, with category, confidence, who decided, evidence), `by_category/*.vcf`, `google_import.csv`, and `review.csv` (possible duplicates not merged).
-
-## Optional: a local AI model (nothing leaves your computer)
-
-A free model running on your own computer through [Ollama](https://ollama.com) can sort the contacts the rules leave. It gets the same minimized fields Claude would (see [Privacy model](#privacy-model)), but the request goes to `127.0.0.1:11434`, so nothing leaves the machine; any other address is refused and proxy settings are bypassed.
-
-Windows:
-1. Install Ollama from [ollama.com/download](https://ollama.com/download) (`OllamaSetup.exe`, no admin rights needed; Windows 10 22H2 or newer, per [Ollama's Windows docs](https://docs.ollama.com/windows)). It runs in the background.
-2. In PowerShell: `ollama pull llama3.2` (check the download size on the model's page first).
-3. Close and re-run `.\start.bat`. The start screen shows **Also ask the local AI model on this computer** with your installed models. It is unticked by default.
-
-Command line: `sort exports/ --local-model llama3.2`. **Send at most N**: whenever Claude is allowed or a local model is installed, the start screen shows a limit that starts at 50, so a first run is small. On the command line there is no limit unless you pass `--max-send N`. Contacts over the limit stay Unsorted and are not sent. Batches of 20 (`CS_LOCAL_BATCH`), one at a time; expect it to be much slower than rules, depending on your hardware. When the AI is on, contacts that rules-only would file as Industry network or Work & business go to the model instead. LinkedIn contacts with only a name are still never sent: no model may guess from a name. Answers must quote evidence from the fields, as with Claude, and are cached per model.
-
-## Relationship strength and your top 150
-
-Each contact gets a 0 to 100 score from signals on your computer: in your phone and on LinkedIn (+25), starred in Google (+20), category (family or close friends +30, friends, current colleagues or clients +15, former colleagues +10, school or community +5), your tags (+10 each, up to +20), a note (+15), a follow-up date (+10), a Google label of yours (+10), a saved phone number (+10), filed by you (+5), connected on LinkedIn in the last year (+10) or 3 years (+5). The card shows the reasons; **Top 150** lists the strongest; `top_150.csv` and the `strength` column in `sorted.csv` carry it. It is a transparent points total, not a prediction, and it has not been checked against real relationships. With a LinkedIn export alone, few signals exist; adding your Google contacts, tags and notes is what makes it useful.
-
-## Optional: Claude
-
-Off unless you create `settings.json` with `{"allow_claude": true}` in the folder you run the program from or in the repo folder (it is gitignored). Without that file the program refuses to start `claude` at all, whatever the flags or dashboard ticks. With it, the dashboard shows an "Also ask Claude" box (unticked by default) and the CLI accepts `--with-claude`.
-
-You also need [Claude Code](https://claude.com/claude-code) installed and signed in. Calls run as `claude -p` on your own Claude plan, with tools, MCP servers and saved sessions turned off. Before the first Claude run, read [Privacy model](#privacy-model), and check your Claude data settings: Anthropic's retention for consumer plans depends on whether "Help improve Claude" is on ([Claude Code data usage](https://code.claude.com/docs/en/data-usage)). Start with a small run (`--max-send 50`).
+Something not working? Run `.\start.bat --check` (Windows) or `./start.sh --check` (Mac, Linux) and paste its output into a [bug report](https://github.com/ngupta1137/contacts-sorter-public/issues/new/choose). It contains no contact data.
 
 ## Getting your exports
 
-- **LinkedIn:** Settings > Data privacy > Get a copy of your data > Connections. You get `Connections.csv`. From **20 December 2026** LinkedIn removes Email Address, Company and Position from this file ([TechRadar](https://techradar.com/pro/if-you-havent-downloaded-your-linkedin-connections-yet-do-it-now-on-december-20-your-exported-spreadsheet-will-lose-three-of-its-most-useful-columns-forever)). Both formats are read. Name-only rows are filed as Unsorted **without being sent to Claude**, because Claude is not allowed to infer anything from a name.
-- **Google Contacts / phone:** contacts.google.com > Export > Google CSV. Android phones usually sync to Google already; iPhones can sync to Google under Settings > Contacts > Accounts.
-- **Outlook / Hotmail:** Outlook.com > People > Manage contacts > Export contacts ([Microsoft](https://support.microsoft.com/en-US/outlook/export-contacts-from-outlook-com-or-outlook-on-the-web)). You get a `.csv`. The job comes from "Job Title"; "Title" in that file is Mr or Dr and is ignored. Outlook exports in other languages may use other column names and are not read yet.
-- **Telegram:** Telegram Desktop > Settings > Advanced > Export Telegram data. Tick only **Contacts list**, choose **Machine-readable JSON**, and use `result.json` ([format](https://core.telegram.org/import-export)). You get names as you saved them and phone numbers. Tick nothing else: a full export with chats can be very large.
-- **Facebook:** Accounts Center > Your information and permissions > Download your information, format **JSON**, friends and contacts information only. Give the `.zip` or the unzipped folder. Two things are read: your friends list (name only; Facebook gives nothing else about a friend) and contacts uploaded from your phone, if contact sync was ever on (names and numbers, treated as phone contacts). Removed friends, friend requests, followers, messages and everything else are ignored. Meta renames these files between export versions and does not document them, so files are recognised by their contents; if yours is not picked up, open an issue with the file *names* only.
-- **Not supported:** WhatsApp has no contact export (it uses your phone's contacts: export those). Instagram exports hold usernames, not contacts. Live sign-in to Facebook or Instagram is not possible: Meta's friends API only ever returned friends who use the same app. Nothing in this tool signs in to any service.
-- **.zip exports:** give the path of the .zip itself. Only the contact files inside are read, in memory; nothing is unzipped to disk.
+| Source | Where to get it | File to use |
+|---|---|---|
+| LinkedIn | Settings > Data privacy > Get a copy of your data > Connections | `Connections.csv` |
+| Google Contacts and Android phones | [contacts.google.com](https://contacts.google.com) > Export > Google CSV | the `.csv` |
+| iPhone | Settings > Contacts > Accounts to sync with Google, then use Google; or iCloud.com > Contacts > Export vCard | `.csv` or `.vcf` |
+| Outlook / Hotmail | Outlook.com > People > Manage contacts > Export contacts | the `.csv` |
+| Telegram | Telegram Desktop > Settings > Advanced > Export Telegram data. Tick only **Contacts list**, format **JSON** | `result.json` |
+| Facebook | Accounts Center > Download your information, format **JSON**, friends and contacts only | the `.zip` |
 
-**Facebook friends are name-only.** Like name-only LinkedIn rows, they are never sent to Claude or the local model and are filed as Unsorted. They are only merged with a phone, Google or LinkedIn contact when you confirm it under Possible duplicates (a name alone never auto-merges), and then carry the tag "Facebook friend".
+You can drop the `.zip` files in as they are. WhatsApp and Instagram have no contacts export, so they are not supported. Note: from 20 December 2026 LinkedIn's export no longer includes email, company or position. Older exports still work fully; newer ones sort mostly by name, so more people land in Unsorted. Details for each source are in the [full guide](docs/GUIDE.md#getting-your-exports).
 
-## Categories: LinkedIn and phone sets
+## Privacy in one minute
 
-LinkedIn can't tell you who is family, so each category in `categories.json` has `"sources"`. LinkedIn contacts get the professional set: current and former colleagues, clients and partners, founders and CXOs, investors and VCs, consulting, big tech, tech and AI leaders, industry network, recruiters, school and college. Phone, Google, Outlook, Telegram and Facebook contacts get the personal set: family, close friends, friends, colleagues, clients, work and business, recruiters, services, school and college, community. Someone in both files can get either. The dashboard only shows the columns for the files you loaded, and an answer from Claude outside a contact's set is filed as Unsorted.
-
-## Tags and filters
-
-Tags are filters, not categories. The dashboard's filter box lists them with counts:
-- **Seniority** from the job title's words: Executive, VP & director, Manager & lead, Senior, Mid-level (a title with no seniority word), Entry, No title.
-- **How you know them**: "In your phone and on LinkedIn", "Facebook friend", and "Connected while you were at X" when you give years for an employer or school in your profile (the LinkedIn connection date falls in those years). That is a hint, not proof that you met there.
-- **Function** (engineering, sales and so on) and **year connected** on LinkedIn.
-
-## Phone contacts (vCard)
-
-Put `.vcf` files in the same folder: iPhone (iCloud.com > Contacts > Export vCard, or share contacts from the Contacts app), Android (Contacts > Fix & manage > Export to file), Outlook. vCard 2.1, 3.0 and 4.0 are read, including quoted-printable names from older Android phones. They merge with LinkedIn and Google on the same email, phone or LinkedIn URL, and get the phone categories and the saved-name rules.
-
-## Possible duplicates
-
-The same person often sits in LinkedIn, your phone and Google. They are merged on their own only on an exact shared email, phone number or LinkedIn URL **and** names that could be the same person: one name inside the other ("Aarti" and "Aarti Mehta"), the same first name, or an initial and the same last name. A shared surname alone is not enough, so two relatives on one family landline are never merged on their own.
-
-Everything else that looks alike is listed under **Possible duplicates** (click the number at the top): the same number or email with different names, and the same first and last name with nothing shared, same company first. Names shared by more than 4 people are too common to suggest. Two different LinkedIn profiles are never suggested. For each pair, answer **Same person: merge** or **Different people**. A merged person's card lists the contacts it was made from, each with **Not the same person: separate**. Answers are kept per source contact in `data/merge_decisions.json`, apply at once (no re-sort, no AI call: a merged person gets the rules' answer, else the strongest label one of their parts had), and hold for every future sort. Command line: `duplicates` lists them, `merge <key> same|different` answers one.
-
-## Re-runs: what changed
-
-Sort again with a newer export and the filter box offers **Since your last sort: New** and **Changed job** (old and new title and company on the card); `changes.csv` lists new people, job changes and people no longer in your exports. A job change is only counted when both sorts have a company or title, so an export made after 20 December 2026 without those columns does not look like everyone moved. Your tags, notes and moves carry over.
-
-## Saved views, network map, CRM export
-
-- **Saved views**: set a search, a filter and a column, then **Save view**. Stored in `data/views.json`.
-- **Network map**: top companies, categories, seniority, function and connection years as bars; click one to show those contacts.
-- **crm.csv**: one row per person with plain column names (First Name, Last Name, Email, Phone, Company, Job Title, LinkedIn URL, Category, Seniority, Your Tags, Relationship Strength, Note, Follow Up, Connected On, Source), saved so Excel shows accents correctly. Import it into Google Sheets (File > Import), HubSpot, Notion or another CRM and map the columns there.
-
-## Possible events, your tags, notes and follow-ups
-
-- **Possible events.** Days when you connected with many more LinkedIn people than usual (at least 4 times your usual day and 4 people, joined across a quiet day, 6 people or more in total) are listed under **Possible events**. Put a calendar export (`.ics`) in the same folder and the calendar entry that overlaps (or ended up to 3 days before) is suggested as the name; entries longer than 14 days are ignored. A day with 100 or more is flagged as a probable contact import. Name it and **Tag all**, then untag anyone you did not meet there. This is a hint from dates, not proof.
-- **Your tags.** Add or remove free-form tags on a contact's card, or tag everything the filters show from the bulk bar. Filter by them in the filter box.
-- **Bulk triage.** The bar above the board acts on every contact your search and filters show, in one column or all: **Move them** or **Tag them**. More than 25 needs a second click.
-- **Notes and follow-ups.** A note and a "follow up by" date per contact; filter by "Follow-up due".
-
-Tags, notes and follow-ups are kept per source contact in `data/annotations.json`, survive re-runs, are written to `sorted.csv` (your_tags, note, follow_up) and to the vCards (CATEGORIES, NOTE), and are never sent to Claude.
-
-## Your profile
-
-Open **Your profile** on the start screen: current and past employers (name, short names, email domain, years), schools, clients and partners, and your own rules (`Investors: Peak Fund, Seedstage`). It is saved to `profile.json` on your computer and used from the next sort. The same file can be edited by hand (see `profile.example.json`).
-
-## How it works
-
-1. **Ingest** (`ingest.py`): detects each file's format, reports rows loaded and skipped, and which columns are missing.
-2. **Merge** (`merge.py`): merges automatically only on an exact phone (E.164), email or LinkedIn URL **and** compatible names. A shared landline or a same-named person goes to **Possible duplicates** and `review.csv`, never merged until you say so (see [Possible duplicates](#possible-duplicates)).
-3. **Rules** (`rules.py`), first match wins: your own Google labels; your own keyword rules from the profile; recruiter titles; your employers (by email domain or company); your schools; names that are only relationship words ("Mom", "Mama ji"); words you typed into a phone contact's name ("Ravi Office", "Neha College", "Sharma ji Society"); service words ("Plumber", "Kirana Store"); then, from title and company, investors, founders and CXOs, consulting firms, big tech, and tech and AI leaders. With Claude off, anyone else with a job goes to Industry network (LinkedIn) or Work & business (phone), so only contacts with nothing but a name stay Unsorted.
-4. **Claude** (`classify.py`): the rest go to `claude -p` on your plan, 150 per batch, no tools, no MCP, no saved session. Each answer must name a known category and quote its evidence from the fields sent; evidence that is not in the fields drops to low confidence. If Claude fails on every try, the run stops instead of filing everyone as Unsorted. Answers are cached, so re-runs only pay for changes.
-5. **Your fixes**: `python -m contacts_sorter move <person_id> <category>` (person_id is the last column of `sorted.csv`). Fixes are stored per source contact and survive re-runs.
-
-## Privacy model
-
-| Mode | How you turn it on | What leaves your computer |
+| Mode | How it is turned on | What leaves your computer |
 |---|---|---|
 | Rules only (default) | nothing to do | nothing |
-| Local AI model | tick it in the dashboard, or `--local-model NAME` | nothing: requests go to Ollama on 127.0.0.1, any other address is refused, proxy settings are bypassed |
-| Claude | create `settings.json`, then tick it or pass `--with-claude` | the fields below, sent to Anthropic through your `claude` CLI |
+| Local AI model | install [Ollama](https://ollama.com), then tick it on the start screen | nothing: it only talks to 127.0.0.1 |
+| Claude | create `settings.json` with `{"allow_claude": true}`, then tick it | name, company, title, email *domain*, connection month and your labels. Never phone numbers, full emails, addresses or notes |
 
-**Sent per contact** (built in `minimize.payload`): a short reference (c1, c2...), name, company, title, email **domains** only (webmail marked `personal:`), the month you connected on LinkedIn, sources (linkedin, google, phone), your own Google labels, and a starred flag.
+Contacts with only a name from LinkedIn or Facebook are never sent to any AI, and the AI is told not to guess anything from a name. Your exports, results and profile are plain files on your disk and are kept out of git. The full privacy model is in the [guide](docs/GUIDE.md#privacy-model).
 
-**Sent once per batch, about you:** the names of your current and past employers and your schools from your profile, and each category's label and rule from `categories.json`.
+## Feedback and ideas
 
-**Never sent:** phone numbers, full email addresses, postal addresses, birthdays, URLs, notes, your tags, follow-up dates, and LinkedIn contacts that have only a name. `minimize.assert_safe()` checks every batch before it is sent and refuses if it finds an email address, a run of 7 or more digits, or any of that batch's phone numbers or email local parts. Run `python -m contacts_sorter preview` to see the exact lines.
+This tool gets better with real use. Please tell us what works, what breaks and what you wish it did:
 
-**Names.** Claude and the local model are told not to infer ethnicity, religion, gender, caste or nationality from a name, and every answer must quote its evidence from the fields sent. That instruction lowers the risk; it is not a guarantee.
+- **[Share feedback or an idea](https://github.com/ngupta1137/contacts-sorter-public/issues/new/choose)**: pick bug report, feature idea, "my export was not recognised" or general feedback. The dashboard has a **Feedback** button that opens the same page.
+- **Never paste real contacts** into an issue. For a file problem, the header row and made-up values are enough.
+- Pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-**Limits of this design.** Names, employers and titles are personal data about other people. If you switch Claude on, you are sending your contacts' data to a third party, and it is your responsibility to be comfortable with that under the law where you live. The local files (`data/`, exports, `profile.json`) are plain text on your disk, so keep disk encryption on. The dashboard listens on 127.0.0.1 only and rejects other hosts and cross-site requests, but any program already running as you on the same computer can read those files.
+## Good to know
 
-## Measuring accuracy
-
-**On screen (recommended).** After a sort, press **Check accuracy**, then **Pick 200 contacts to label**. You see one contact at a time, **without the category the sorter gave them** (so it cannot anchor your answer), and press a number key for the right category, 0 for "can't tell" or S to skip. About 200 takes 15 to 20 minutes. The scorecard then shows, per category: its size, how many you checked, the share that was right and a 95% range (Wilson interval), against the 90% target: **Meets** only when the whole range is above 90%, **Below** when it is all under, **Unsure** in between, **Too few** under 5 labels. **+10** adds ten more from one category to narrow its range.
-
-How the sample is drawn: each category gets up to 10 labels first (all of it if smaller), then the rest of the budget by size. A plain random 200 would give a big category 60 labels and a small one 2. The overall "right category" figure re-weights each category by its real size, and gives no verdict below 30 labels. It also shows how many Unsorted contacts you could have placed (what the sorter misses), the precision of rules and of the AI separately, and the most common mistakes. Your own moves are neither sampled nor scored. Labels are kept per source contact in `data/gold.json`, so they survive re-sorts (the scorecard always scores the latest sort), never move anyone and are never sent anywhere. `python -m contacts_sorter scorecard` prints the same table.
-
-Two limits: 200 labels give each category a range of roughly plus or minus 15 to 25 points, enough to find a broken category, not to compare two close ones; and you are the judge, so the score measures agreement with you.
-
-**With a spreadsheet** (also compares rules alone with rules plus Claude):
-
-```bash
-.venv/bin/python -m contacts_sorter gold-template --n 200   # writes gold.csv
-# fill the gold column with category keys from categories.json (about 20 minutes)
-.venv/bin/python -m contacts_sorter score gold.csv
-```
-
-It compares rules alone with rules plus Claude against these targets: accuracy on sorted contacts of at least 90%, high-confidence precision of at least 95%, coverage of at least 60% on LinkedIn rows that have a company or title, and at least 10 points of gain from Claude. If Claude does not add 10 points on your gold set, rules alone are the better choice for you.
-
-## What is not tested
-
-- The Claude path has not been validated against real Claude output. The classifier is tested with a fake Claude. The structured-output field name (`structured_output`) has a text fallback, but a first real run should be small (`--max-send 50`, `CS_BATCH=50`).
-- No real Ollama model has been tested for accuracy or speed; tests use a fake local server.
-- `start.sh` has not been run on a Mac. `install.ps1` and `install.bat` have been parse-checked and their Python detection tested with PowerShell 7 on Linux, not run end to end on Windows. The GitHub Actions workflow tests Windows and macOS with Python 3.9 and 3.13 once Actions are enabled for the repository.
-- Parsers are tested on hand-made files that follow the published formats, not on real exports. Report any "not a contacts file" error with the header row (not the data).
-- Accuracy is unmeasured until you label a sample (see [Measuring accuracy](#measuring-accuracy)). The title rules are tested on hand-picked titles, including the traps (Product Owner, Vice President, Investor Relations, Executive Assistant to the CEO), not on a sample of real titles. The company lists for consulting and big tech are short and fixed; add your own with "Your own rules".
-
-## Files you keep private
-
-`data/` (including `gold.json`, `merge_decisions.json` and `contacts.json`), `exports/`, `profile.json`, `settings.json` and `gold*.csv` are gitignored, so a fork or pull request will not pick them up by accident. Do not paste real rows into an issue; describe the problem with the header row and made-up values.
-
-## Credits and license
-
-MIT, see [LICENSE](LICENSE). The design is adapted from [kairothq/claude-photo-sorter](https://github.com/kairothq/claude-photo-sorter) (MIT): local only, `claude -p` on your own plan, editable categories with a rule the model reads, and manual fixes that win.
-
-Not affiliated with LinkedIn, Google or Anthropic. It reads export files you download yourself; it does not scrape or automate any website.
+- **Status:** a personal project, provided as is under the MIT license. It has automated tests on fictional data on Windows, Mac and Linux, and has been used on real exports on Windows. Accuracy on your contacts is not measured until you use **Check accuracy**. See [what is not tested](docs/GUIDE.md#what-is-not-tested).
+- **Command line, all options, how the rules work, accuracy measurement:** [full guide](docs/GUIDE.md).
+- **Credits:** the design is adapted from [kairothq/claude-photo-sorter](https://github.com/kairothq/claude-photo-sorter) (MIT). Not affiliated with LinkedIn, Google, Microsoft, Telegram, Meta or Anthropic.

@@ -1,0 +1,33 @@
+name: Something is broken
+description: An error, a crash, or the dashboard not doing what it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste real contacts here.** No names, numbers, emails or rows from your exports. This page is public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen again
+      placeholder: "1. Started with start.bat\n2. Pasted a folder with a LinkedIn and a Google export\n3. Pressed Start sorting"
+  - type: textarea
+    id: check
+    attributes:
+      label: Output of the setup check
+      description: Run `.\start.bat --check` (Windows) or `./start.sh --check` (Mac, Linux) and paste it. It holds no contact data.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error message from the terminal or the page, if any
+      description: Remove any contact names or numbers before pasting.
+      render: text

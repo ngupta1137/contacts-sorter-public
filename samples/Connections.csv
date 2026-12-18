@@ -1,0 +1,11 @@
+Notes:
+"When exporting your connection data, you may notice that some of the email addresses are missing. You will only see email addresses for connections who have allowed their connections to see or download their email address."
+
+First Name,Last Name,URL,Email Address,Company,Position,Connected On
+Aarti,Mehra,https://www.linkedin.com/in/aarti-mehra-fict,aarti.mehra@northwind.example,Northwind Analytics,Senior Product Manager,03 Feb 2024
+Kabir,Sethi,https://www.linkedin.com/in/kabir-sethi-fict,,Talentbridge Search,Talent Acquisition Lead,11 Jul 2023
+Meera,Iyer,https://www.linkedin.com/in/meera-iyer-fict,meera_iyer_fict@gmail.com,Contoso Retail,Data Engineer,21 Mar 2019
+Rohan,Kapoor,https://www.linkedin.com/in/rohan-kapoor-fict,,Fabrikam Cloud,VP Engineering,02 Jan 2022
+Sana,Qureshi,https://www.linkedin.com/in/sana-qureshi-fict,,Lakeside Institute of Technology,Assistant Professor,15 Aug 2016
+Dev,Malhotra,https://www.linkedin.com/in/dev-malhotra-fict,,,,09 Sep 2020
+"Lee, Jr.",Park,https://www.linkedin.com/in/lee-park-fict,,"Adatum, Inc.","Head of Design, APAC",30 Nov 2025

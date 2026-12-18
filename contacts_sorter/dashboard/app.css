@@ -225,3 +225,4 @@ table.score .btn { padding: 1px 6px; font-size: 11px; }
 tr.v-below td:nth-child(6) { color: #c2410c; font-weight: 600; }
 tr.v-meets td:nth-child(6) { color: #2a9d8f; font-weight: 600; }
 tr.v-too_few td:nth-child(6), tr.v-unclear td:nth-child(6) { color: var(--muted); }
+a.btn { text-decoration: none; display: inline-block; }

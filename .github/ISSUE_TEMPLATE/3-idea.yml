@@ -1,0 +1,20 @@
+name: Feature idea
+description: Something you wish the tool did, or did better.
+labels: [idea]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to get done?
+      description: The job, not the solution. For example "find everyone I met at one conference before a follow-up".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+  - type: dropdown
+    id: how
+    attributes:
+      label: How much would it matter to you?
+      options: [I would use it every week, Nice to have, Just a thought]

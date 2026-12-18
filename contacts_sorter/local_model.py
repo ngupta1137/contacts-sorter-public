@@ -44,7 +44,11 @@ def models(host: str | None = None, timeout: float = 1.0) -> list[str]:
 
 def runner(model: str, host: str | None = None, timeout: int = 900) -> Runner:
     base = _base(host)
-    if model not in models(host):
+    installed = models(host)
+    # Ollama lists "llama3.2" as "llama3.2:latest" and accepts either name, so take either
+    if model not in installed and f"{model}:latest" in installed:
+        model = f"{model}:latest"
+    if model not in installed:
         raise LocalModelError(f"Ollama has no model named {model!r}. In PowerShell run: ollama pull {model}")
 
     def run(prompt: str) -> str:
