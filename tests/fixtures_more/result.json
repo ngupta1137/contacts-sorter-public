@@ -1,0 +1,48 @@
+{
+ "about": "Here is the data you requested.",
+ "contacts": {
+  "about": "This is your contacts list.",
+  "list": [
+   {
+    "first_name": "Aarti",
+    "last_name": "Mehra",
+    "phone_number": "+1 202 555 0111",
+    "date": "2024-03-02T10:00:00",
+    "date_unixtime": "1709373600"
+   },
+   {
+    "first_name": "Chotu",
+    "last_name": "Cousin",
+    "phone_number": "+1 202 555 0153",
+    "date": "2023-01-01T09:00:00",
+    "date_unixtime": "1672563600"
+   },
+   {
+    "first_name": "",
+    "last_name": "",
+    "phone_number": "",
+    "date": "2023-01-01T09:00:00",
+    "date_unixtime": "1672563600"
+   },
+   {
+    "first_name": "José",
+    "last_name": "Núñez",
+    "phone_number": "+1 202 555 0154",
+    "date": "2022-05-05T09:00:00",
+    "date_unixtime": "1651741200"
+   }
+  ]
+ },
+ "frequent_contacts": {
+  "about": "...",
+  "list": [
+   {
+    "id": 1,
+    "category": "people",
+    "type": "user",
+    "name": "Not A Contact",
+    "rating": 1.0
+   }
+  ]
+ }
+}

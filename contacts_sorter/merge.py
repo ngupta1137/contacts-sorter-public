@@ -17,7 +17,7 @@ from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 
 from . import normalize as nz
-from .model import Contact
+from .model import ADDRESS_BOOKS, Contact
 
 MAX_NAME_GROUP = 4     # more people than this share a first and last name: too common to suggest
 
@@ -171,6 +171,8 @@ def merge(contacts: list[Contact], region: str = "IN", decisions: dict | None = 
                 lb = {nz.linkedin_url(u) for u in pb.urls} - {None}
                 if la and lb and not la & lb:
                     continue            # two different LinkedIn profiles are two people
+                if pa.sources == pb.sources == ["facebook"]:
+                    continue            # two entries in one friends list are two people
                 if blocked(find(pa.members[0]), find(pb.members[0])):
                     continue
                 same_co = bool(pa.company and pb.company and pa.company.strip().lower() == pb.company.strip().lower())
@@ -184,7 +186,7 @@ def merge(contacts: list[Contact], region: str = "IN", decisions: dict | None = 
 
 def _person(members: list[Contact], region: str) -> Person:
     # LinkedIn usually has the current job; Google usually has the name the person uses.
-    members = sorted(members, key=lambda c: (c.source not in ("google", "phone"), c.id))
+    members = sorted(members, key=lambda c: (c.source not in ADDRESS_BOOKS, c.id))
     li = [c for c in members if c.source == "linkedin"]
     job_src = next((c for c in li if c.company or c.title), None) or \
         next((c for c in members if c.company or c.title), None)

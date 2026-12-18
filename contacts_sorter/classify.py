@@ -117,9 +117,10 @@ Categories (key: label. rule):
 
 Field meanings: "email_domains" are the domains of the contact's email addresses ("personal:" marks
 webmail such as gmail.com). "connected" is the month they connected on LinkedIn. "labels" are labels
-the user gave this contact in Google. "sources" says where the contact came from: "linkedin"
-contacts can only get categories not marked phone-only, "google" and "phone" contacts only categories not
-marked LinkedIn-only, and a contact from both can get any.
+the user gave this contact in Google or Outlook. "sources" says where the contact came from: "linkedin"
+contacts can only get categories not marked phone-only; "google", "phone", "outlook", "telegram" and
+"facebook" contacts only categories not marked LinkedIn-only; a contact from both kinds can get any.
+A "facebook" source means a Facebook friend, which is not by itself evidence of a close friendship.
 
 Rules you must follow:
 1. Decide only from the fields given. Do not use outside knowledge about real people.

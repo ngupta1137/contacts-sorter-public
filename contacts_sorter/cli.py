@@ -169,7 +169,7 @@ def main(argv=None):
     ap.add_argument("--profile", default="profile.json")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("sort", help="read exports, merge, label, write files")
-    s.add_argument("inputs", nargs="+", help="Connections.csv, Google contacts.csv, or a folder of them")
+    s.add_argument("inputs", nargs="+", help="export files, .zip exports, or a folder of them (LinkedIn, Google, phone .vcf, Outlook CSV, Telegram result.json, Facebook JSON)")
     s.add_argument("--out", default=os.path.join("data", "out"))
     s.add_argument("--with-claude", action="store_true",
                    help="also send minimized contacts to Claude; refused unless settings.json allows it")

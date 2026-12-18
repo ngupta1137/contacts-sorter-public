@@ -20,7 +20,7 @@ from . import notes
 from .ingest import load_paths
 from .merge import Person, empty_decisions, merge
 from .model import Contact
-from .rules import Label, Rules, linkedin_name_only, tags_for
+from .rules import Label, Rules, linkedin_name_only, name_only_reason, tags_for
 
 Emit = Callable[[dict], None]
 LOCAL_BATCH = int(os.environ.get("CS_LOCAL_BATCH", 20))    # small models do better on short lists
@@ -69,7 +69,9 @@ def run(inputs: list[str], categories: list[dict], profile: dict, data_dir: str,
     emit({"type": "phase", "phase": "read", "text": "Reading your exports"})
     contacts, reports = load_paths(inputs)
     for r in reports:
-        log(r.summary() if r.fmt != "ignored" else f"ignored {os.path.basename(r.path)} (not a contacts file)")
+        log(r.summary() if r.fmt != "ignored" else f"ignored {os.path.basename(r.path)} ("
+            + ("same file as one already read" if "same file" in " ".join(r.skipped) else
+               "too large to be a contacts file" if "too large" in " ".join(r.skipped) else "not a contacts file") + ")")
     if not contacts:
         raise ValueError("No contacts found in " + ", ".join(inputs))
 
@@ -97,13 +99,12 @@ def run(inputs: list[str], categories: list[dict], profile: dict, data_dir: str,
         if lab:
             labels[p.id] = lab
         elif linkedin_name_only(p):
-            labels[p.id] = Label("unsorted", "low", "LinkedIn name only: nothing to sort on", "rules",
-                                 tags_for(p, profile))
+            labels[p.id] = Label("unsorted", "low", name_only_reason(p), "rules", tags_for(p, profile))
             name_only += 1
         else:
             rest.append(p)
     send(labels)
-    log(f"Rules labelled {len(labels) - name_only}; {name_only} LinkedIn name-only contacts filed as Unsorted "
+    log(f"Rules labelled {len(labels) - name_only}; {name_only} name-only LinkedIn or Facebook contacts filed as Unsorted "
         f"without sending; {len(rest)} left" + (
             " for Claude" if ai == "claude" else " for the local model (stays on this computer)" if ai
             else " as Unsorted (Claude and the local model are off; nothing was sent)"))
@@ -336,7 +337,7 @@ def remerge(data_dir: str, categories: list[dict], profile: dict) -> dict:
             if prev and rules.allowed(prev[0].primary, p):
                 lab = Label(prev[0].primary, prev[0].confidence, prev[0].evidence, prev[0].by, tags_for(p, profile))
             elif linkedin_name_only(p):
-                lab = Label("unsorted", "low", "LinkedIn name only: nothing to sort on", "rules", tags_for(p, profile))
+                lab = Label("unsorted", "low", name_only_reason(p), "rules", tags_for(p, profile))
             else:
                 lab = Label("unsorted", "low", "no rule matched", "none", tags_for(p, profile))
         machine[p.id] = lab

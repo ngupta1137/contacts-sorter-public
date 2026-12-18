@@ -55,7 +55,7 @@ Paste the folder holding your exports and press **Start sorting**, or press **Wa
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 cp profile.example.json profile.json     # add your employers and schools (stays on your computer)
-mkdir exports                            # put Connections.csv and/or Google contacts.csv here
+mkdir exports                            # put your exports (or their .zip files) here
 .venv/bin/python -m contacts_sorter sort exports/                # rules only, nothing sent
 .venv/bin/python -m contacts_sorter preview                      # exactly what Claude would see
 .venv/bin/python -m contacts_sorter sort exports/ --with-claude  # only if settings.json allows Claude
@@ -88,16 +88,23 @@ You also need [Claude Code](https://claude.com/claude-code) installed and signed
 
 - **LinkedIn:** Settings > Data privacy > Get a copy of your data > Connections. You get `Connections.csv`. From **20 December 2026** LinkedIn removes Email Address, Company and Position from this file ([TechRadar](https://techradar.com/pro/if-you-havent-downloaded-your-linkedin-connections-yet-do-it-now-on-december-20-your-exported-spreadsheet-will-lose-three-of-its-most-useful-columns-forever)). Both formats are read. Name-only rows are filed as Unsorted **without being sent to Claude**, because Claude is not allowed to infer anything from a name.
 - **Google Contacts / phone:** contacts.google.com > Export > Google CSV. Android phones usually sync to Google already; iPhones can sync to Google under Settings > Contacts > Accounts.
+- **Outlook / Hotmail:** Outlook.com > People > Manage contacts > Export contacts ([Microsoft](https://support.microsoft.com/en-US/outlook/export-contacts-from-outlook-com-or-outlook-on-the-web)). You get a `.csv`. The job comes from "Job Title"; "Title" in that file is Mr or Dr and is ignored. Outlook exports in other languages may use other column names and are not read yet.
+- **Telegram:** Telegram Desktop > Settings > Advanced > Export Telegram data. Tick only **Contacts list**, choose **Machine-readable JSON**, and use `result.json` ([format](https://core.telegram.org/import-export)). You get names as you saved them and phone numbers. Tick nothing else: a full export with chats can be very large.
+- **Facebook:** Accounts Center > Your information and permissions > Download your information, format **JSON**, friends and contacts information only. Give the `.zip` or the unzipped folder. Two things are read: your friends list (name only; Facebook gives nothing else about a friend) and contacts uploaded from your phone, if contact sync was ever on (names and numbers, treated as phone contacts). Removed friends, friend requests, followers, messages and everything else are ignored. Meta renames these files between export versions and does not document them, so files are recognised by their contents; if yours is not picked up, open an issue with the file *names* only.
+- **Not supported:** WhatsApp has no contact export (it uses your phone's contacts: export those). Instagram exports hold usernames, not contacts. Live sign-in to Facebook or Instagram is not possible: Meta's friends API only ever returned friends who use the same app. Nothing in this tool signs in to any service.
+- **.zip exports:** give the path of the .zip itself. Only the contact files inside are read, in memory; nothing is unzipped to disk.
+
+**Facebook friends are name-only.** Like name-only LinkedIn rows, they are never sent to Claude or the local model and are filed as Unsorted. They are only merged with a phone, Google or LinkedIn contact when you confirm it under Possible duplicates (a name alone never auto-merges), and then carry the tag "Facebook friend".
 
 ## Categories: LinkedIn and phone sets
 
-LinkedIn can't tell you who is family, so each category in `categories.json` has `"sources"`. LinkedIn contacts get the professional set: current and former colleagues, clients and partners, founders and CXOs, investors and VCs, consulting, big tech, tech and AI leaders, industry network, recruiters, school and college. Phone (Google) contacts get the personal set: family, close friends, friends, colleagues, clients, work and business, recruiters, services, school and college, community. Someone in both files can get either. The dashboard only shows the columns for the files you loaded, and an answer from Claude outside a contact's set is filed as Unsorted.
+LinkedIn can't tell you who is family, so each category in `categories.json` has `"sources"`. LinkedIn contacts get the professional set: current and former colleagues, clients and partners, founders and CXOs, investors and VCs, consulting, big tech, tech and AI leaders, industry network, recruiters, school and college. Phone, Google, Outlook, Telegram and Facebook contacts get the personal set: family, close friends, friends, colleagues, clients, work and business, recruiters, services, school and college, community. Someone in both files can get either. The dashboard only shows the columns for the files you loaded, and an answer from Claude outside a contact's set is filed as Unsorted.
 
 ## Tags and filters
 
 Tags are filters, not categories. The dashboard's filter box lists them with counts:
 - **Seniority** from the job title's words: Executive, VP & director, Manager & lead, Senior, Mid-level (a title with no seniority word), Entry, No title.
-- **How you know them**: "In your phone and on LinkedIn", and "Connected while you were at X" when you give years for an employer or school in your profile (the LinkedIn connection date falls in those years). That is a hint, not proof that you met there.
+- **How you know them**: "In your phone and on LinkedIn", "Facebook friend", and "Connected while you were at X" when you give years for an employer or school in your profile (the LinkedIn connection date falls in those years). That is a hint, not proof that you met there.
 - **Function** (engineering, sales and so on) and **year connected** on LinkedIn.
 
 ## Phone contacts (vCard)

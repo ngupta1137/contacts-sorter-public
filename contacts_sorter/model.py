@@ -4,10 +4,20 @@ from __future__ import annotations
 import hashlib
 from dataclasses import asdict, dataclass, field
 
+# Address books: names the user saved themselves (phone, Google, Outlook, Telegram's synced
+# phone contacts). These get the personal category set, like a phone contact.
+ADDRESS_BOOKS = frozenset({"google", "phone", "outlook", "telegram"})
+# Sources that get personal categories (family, friends, services...). Facebook friends are
+# personal, but the name is the friend's own, not one the user chose.
+PERSONAL_SOURCES = ADDRESS_BOOKS | {"facebook"}
+# Sources whose name-only contacts are never sent to any model: the name is the person's own
+# public name, so the only thing a model could do with it is infer from the name.
+NAME_ONLY_SOURCES = frozenset({"linkedin", "facebook"})
+
 
 @dataclass
 class Contact:
-    source: str                      # "linkedin", "google" or "phone" (vCard)
+    source: str                      # "linkedin", "google", "phone" (vCard), "outlook", "telegram", "facebook"
     source_key: str                  # stable key inside the source (URL, email, phone or name)
     name: str = ""
     given: str = ""

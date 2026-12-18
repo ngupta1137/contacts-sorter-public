@@ -39,6 +39,8 @@
     if (!r.ok) throw new Error(j.error || r.statusText);
     return j;
   }
+  const srcName = { linkedin: "LinkedIn", google: "Google", phone: "Phone", outlook: "Outlook", telegram: "Telegram", facebook: "Facebook" };
+  const PERSONAL = new Set(["google", "phone", "outlook", "telegram", "facebook"]);  // model.PERSONAL_SOURCES
   const srcClass = (p) => p.sources.length > 1 ? "both" : (p.sources[0] === "linkedin" ? "li" : "go");
   const initials = (n) => (n || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   const byText = { rules: "rule", claude: "Claude", local: "local AI", you: "you", none: "" };
@@ -67,7 +69,7 @@
     const c = el("div", "chip"); c.dataset.id = p.id;
     const av = el("span", "av " + srcClass(p), initials(p.name));
     const t = el("span", "t"); t.append(el("div", "n", p.name || "(no name)"));
-    t.append(el("div", "s", [p.title, p.company].filter(Boolean).join(" · ") || (p.sources.includes("linkedin") ? "LinkedIn" : p.sources.includes("google") ? "Google" : "Phone")));
+    t.append(el("div", "s", [p.title, p.company].filter(Boolean).join(" · ") || (p.sources.includes("linkedin") ? "LinkedIn" : srcName[p.sources[0]] || "Phone")));
     c.append(av, t);
     c.onclick = () => openDrawer(p.id);
     c.title = p.name;
@@ -90,7 +92,7 @@
     people = {}; labels = {}; queue = []; finished = false; doneEvent = null; hay = {};
     // LinkedIn contacts get the professional set, phone contacts the personal set.
     const kinds = new Set();
-    for (const p of list) { if (p.sources.includes("linkedin")) kinds.add("linkedin"); if (p.sources.includes("google") || p.sources.includes("phone")) kinds.add("phone"); }
+    for (const p of list) { if (p.sources.includes("linkedin")) kinds.add("linkedin"); if (p.sources.some((x) => PERSONAL.has(x))) kinds.add("phone"); }
     cats = allCats.filter((c) => !c.sources || !kinds.size || c.sources.some((k) => kinds.has(k)));
     $("tagFilter").value = ""; clearFilter();
     catIds = {}; limit = {}; pool = []; poolSet = new Set(); resetTally();
@@ -773,7 +775,6 @@
   async function reloadSorted() { loadSorted(await api("/api/state")); }
 
   // ---------- possible duplicates ----------
-  const srcName = { linkedin: "LinkedIn", google: "Google", phone: "Phone" };
   function personBox(p) {
     const box = el("div", "dupside");
     box.append(el("b", "", p.name || "(no name)"));

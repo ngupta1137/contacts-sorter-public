@@ -104,7 +104,7 @@ class App:
         mode = "demo" if body.get("demo") else "real"
         inputs = [os.path.expanduser(p) for p in body.get("inputs", []) if p.strip()]
         if mode == "real" and not inputs:
-            raise ValueError("Give the folder that holds your Connections.csv or Google contacts.csv")
+            raise ValueError("Give the folder or .zip that holds your exports (LinkedIn, Google, phone, Outlook, Telegram or Facebook)")
         for p in inputs:
             if not os.path.exists(p):
                 raise ValueError(f"Not found: {p}")
