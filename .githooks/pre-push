@@ -31,8 +31,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   bad=$(git log --format='%h %ae %ce' $range | while read -r h ae ce; do
     for e in "$ae" "$ce"; do
       case "$e" in
-        *@users.noreply.github.com|noreply@github.com|noreply@anthropic.com) ;;
-        *) echo "$h"; break ;;
+        # Leading "(" on each pattern: macOS /bin/sh (bash 3.2) misreads a bare ")" inside $( ).
+        (*@users.noreply.github.com|noreply@github.com|noreply@anthropic.com) ;;
+        (*) echo "$h"; break ;;
       esac
     done
   done)
