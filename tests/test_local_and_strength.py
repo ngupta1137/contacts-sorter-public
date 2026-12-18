@@ -73,6 +73,13 @@ def test_unknown_model_is_refused(ollama):
         local_model.runner("mistral")
 
 
+def test_model_name_without_tag_means_latest(ollama):
+    # README tells people to run --local-model llama3.2; Ollama lists it as llama3.2:latest
+    run = local_model.runner("llama3.2")
+    run('Contacts:\n{"ref": "c1", "title": "Engineer"}\n\nReply')
+    assert ollama[-1]["model"] == "llama3.2:latest"
+
+
 def test_local_model_sorts_what_rules_leave(ollama, tmp_path):
     ins = demo.write_exports(str(tmp_path / "exports"))
     res = pipeline.run(ins, CATS, demo.DEMO_PROFILE, str(tmp_path / "data"), str(tmp_path / "out"),

@@ -1,0 +1,26 @@
+name: General feedback
+description: What worked, what confused you, how accurate the sorting was for you.
+labels: [feedback]
+body:
+  - type: dropdown
+    id: sources
+    attributes:
+      label: Which exports did you sort?
+      multiple: true
+      options: [LinkedIn, Google Contacts, vCard (iPhone or Android), Outlook, Telegram, Facebook, Only the demo or samples]
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How easy was it to get started?
+      options: [Easy, Took some effort, I got stuck]
+  - type: dropdown
+    id: accuracy
+    attributes:
+      label: How many contacts did it put in the right category?
+      description: Your rough sense, or the overall figure from Check accuracy.
+      options: [Almost all, Most, About half, Few, Not sure]
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: What you liked, what to fix first. Please no real contact details.
