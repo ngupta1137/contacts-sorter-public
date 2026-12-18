@@ -83,4 +83,5 @@ This tool gets better with real use. Please tell us what works, what breaks and 
 
 - **Status:** a personal project, provided as is under the MIT license. It has automated tests on fictional data on Windows, Mac and Linux, and has been used on real exports on Windows. Accuracy on your contacts is not measured until you use **Check accuracy**. See [what is not tested](docs/GUIDE.md#what-is-not-tested).
 - **Command line, all options, how the rules work, accuracy measurement:** [full guide](docs/GUIDE.md).
+- **Citing it:** GitHub's **Cite this repository** button (right sidebar) gives a ready citation from [`CITATION.cff`](CITATION.cff).
 - **Credits:** the design is adapted from [kairothq/claude-photo-sorter](https://github.com/kairothq/claude-photo-sorter) (MIT). Not affiliated with LinkedIn, Google, Microsoft, Telegram, Meta or Anthropic.

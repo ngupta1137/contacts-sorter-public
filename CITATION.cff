@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+type: software
+title: "Contacts sorter"
+abstract: >-
+  Sorts LinkedIn, Google, phone (vCard), Outlook, Telegram and Facebook contact exports
+  into categories on your own computer, with duplicate review and a local dashboard.
+  Rules only by default; an optional local model or Claude can sort the rest.
+authors:
+  - family-names: Gupta
+    given-names: Nitin
+version: 1.0.0
+license: MIT
+repository-code: "https://github.com/ngupta1137/contacts-sorter-public"
+keywords:
+  - contacts
+  - linkedin
+  - vcard
+  - personal-crm
+  - privacy
+  - local-first
