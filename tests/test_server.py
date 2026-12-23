@@ -182,7 +182,7 @@ def test_state_has_strength_and_actions_return_it(base):
     assert isinstance(st["local_models"], list)
     pid = next(i for i in st["labels"] if i not in st["strength"])
     r = call(url + "/api/tag", {"person_ids": [pid], "add": ["Mentor"]})
-    assert r["strength"][pid][0] == 10 and "your tags: Mentor (+10)" in r["strength"][pid][1]
+    assert r["strength"][pid] == [0, []]              # a tag is bookkeeping, not closeness
     with pytest.raises(urllib.error.HTTPError) as e:
         call(url + "/api/sort", {"inputs": [str(tmp)], "local_model": "not-installed"})
     assert e.value.code == 400

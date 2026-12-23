@@ -161,6 +161,11 @@ def load_linkedin(text: str, path: str = "Connections.csv") -> tuple[list[Contac
             connected_on=_iso_date(row.get("Connected On", "")),
         ))
     rep.loaded = len(out)
+    # The file has no export date; the newest connection in it is the latest day it can vouch for.
+    newest = max((c.connected_on for c in out), default="")
+    for c in out:
+        if c.company or c.title:
+            c.job_as_of = newest
     return _unique_ids(out), rep
 
 

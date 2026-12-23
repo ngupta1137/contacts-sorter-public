@@ -16,7 +16,9 @@ from typing import Callable
 from . import classify as cl
 from . import events as ev
 from . import export
+from . import job_memory
 from . import notes
+from . import relationships
 from .ingest import load_paths
 from .merge import Person, empty_decisions, merge
 from .model import Contact
@@ -44,7 +46,8 @@ def _save(path, obj):
 def person_view(p: Person) -> dict:
     """What the dashboard shows for a person (it runs on 127.0.0.1 only)."""
     return {"id": p.id, "name": p.name, "company": p.company, "title": p.title, "sources": p.sources,
-            "emails": p.emails, "phones": p.phones, "urls": p.urls, "members": p.members}
+            "emails": p.emails, "phones": p.phones, "urls": p.urls, "members": p.members,
+            "job_as_of": p.job_as_of, "job_remembered": p.job_remembered}
 
 
 def apply_overrides(people: list[Person], labels: dict[str, Label], overrides: dict[str, str]) -> int:
@@ -74,6 +77,9 @@ def run(inputs: list[str], categories: list[dict], profile: dict, data_dir: str,
                "too large to be a contacts file" if "too large" in " ".join(r.skipped) else "not a contacts file") + ")")
     if not contacts:
         raise ValueError("No contacts found in " + ", ".join(inputs))
+    filled, memory = job_memory.apply(contacts, data_dir)
+    if filled:
+        log(f"{filled} LinkedIn contacts have no job in this export; kept the job from your earlier export")
 
     emit({"type": "phase", "phase": "merge", "text": f"Merging {len(contacts)} contacts"})
     m = merge(contacts, profile.get("region", "IN"), load_decisions(data_dir))
@@ -143,13 +149,14 @@ def run(inputs: list[str], categories: list[dict], profile: dict, data_dir: str,
         log(f"Since your last sort ({changes['since'] or 'earlier'}): {len(changes['new'])} new, "
             f"{len(changes['changed'])} changed job, {changes['gone_count']} no longer in your exports")
     # the parsed contacts, so a "same person" or "separate" answer can re-merge without a re-sort
+    _save(job_memory.path(data_dir), memory)
     _save(os.path.join(data_dir, "contacts.json"), [c.to_dict() for c in contacts])
     _save(os.path.join(data_dir, "state.json"), {
         "people": [p.to_dict() for p in m.people], "review": m.review, "machine_labels": machine,
         "labels": {k: v.to_dict() for k, v in labels.items()}, "inputs": inputs, "out": out_dir,
         "events": bursts, "changes": changes, "sorted_at": dt.datetime.now().isoformat(timespec="minutes"),
         "ai": ai, "parts": parts(contacts, m.people), "common_names": m.common_names})
-    counts = export.write_all(out_dir, m.people, labels, categories, m.review, extras(m.people, notes.load(data_dir)),
+    counts = export.write_all(out_dir, m.people, labels, categories, m.review, extras(m.people, data_dir),
                               changes)
     emit({"type": "done", "counts": counts, "out": os.path.abspath(out_dir), "overrides": n_ov})
     return {"people": m.people, "labels": labels, "counts": counts, "overrides": n_ov}
@@ -174,7 +181,8 @@ def compare(prev: dict | None, people: list[Person]) -> dict | None:
         old = olds[0]
         was = (old.get("company", ""), old.get("title", ""))
         now = (p.company, p.title)
-        if any(was) and any(now) and [x.lower() for x in was] != [x.lower() for x in now]:
+        # a job carried over from an earlier export is not news
+        if not p.job_remembered and any(was) and any(now) and [x.lower() for x in was] != [x.lower() for x in now]:
             fmt = lambda t, c: " at ".join(x for x in (t, c) if x)
             changed[p.id] = f"{fmt(was[1], was[0])} -> {fmt(now[1], now[0])}"
     now_members = {m for p in people for m in p.members}
@@ -183,10 +191,15 @@ def compare(prev: dict | None, people: list[Person]) -> dict | None:
             "gone_count": len(gone)}
 
 
-def extras(people: list[Person], ann: dict) -> dict[str, dict]:
+def extras(people: list[Person], data_dir: str) -> dict[str, dict]:
+    """person id -> your own bookkeeping: tags, note, follow_up, and "rel" (relationships.py)."""
+    ann, rel = notes.load(data_dir), relationships.load(data_dir)
     out = {}
     for p in people:
         v = notes.view(ann, p.members)
+        r = relationships.view(rel, p.members)
+        if r:
+            v["rel"] = r
         if v:
             out[p.id] = v
     return out
@@ -213,7 +226,7 @@ def _members(people: list[Person], person_ids) -> dict[str, list[str]]:
 def _rewrite(data_dir: str, st: dict, people: list[Person], categories: list[dict]) -> None:
     if st.get("out"):
         labels = {k: Label(**v) for k, v in st["labels"].items()}
-        export.write_all(st["out"], people, labels, categories, st["review"], extras(people, notes.load(data_dir)),
+        export.write_all(st["out"], people, labels, categories, st["review"], extras(people, data_dir),
                          st.get("changes"))
 
 
@@ -259,6 +272,16 @@ def note(data_dir: str, person_id: str, text: str, follow_up: str, categories: l
     notes.save(data_dir, ann)
     _rewrite(data_dir, st, people, categories)
     return notes.view(ann, members)
+
+
+def relate(data_dir: str, person_ids: list[str], changes: dict, categories: list[dict]) -> int:
+    """Record what you know about people: closeness, shared history, needs, offers, leave out."""
+    st, people = _state(data_dir)
+    rel = relationships.load(data_dir)
+    n = relationships.update(rel, _members(people, person_ids), changes)
+    relationships.save(data_dir, rel)
+    _rewrite(data_dir, st, people, categories)
+    return n
 
 
 def name_event(data_dir: str, key: str, name: str, categories: list[dict], person_ids: list[str] | None = None) -> int:

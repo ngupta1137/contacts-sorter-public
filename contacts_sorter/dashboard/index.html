@@ -13,6 +13,7 @@
   <span class="pill" id="pill"><span class="dot"></span><span id="pilltext">Ready</span></span>
   <span class="demo-tag" id="demoTag" hidden>Demo: fictional contacts, simulated Claude</span>
   <span class="spacer"></span>
+  <span class="seg" id="viewSwitch" role="group" aria-label="View" hidden><button id="viewContacts" aria-pressed="true">Contacts</button><button id="viewNet" aria-pressed="false">Networking</button></span>
   <button class="btn" id="btnProfileTop" title="Employers, schools, clients and your own rules">Your profile</button>
   <button class="btn ghost" id="btnNew" hidden>New sort</button>
   <a class="btn ghost" id="lnkFeedback" href="https://github.com/ngupta1137/contacts-sorter-public/issues/new/choose" target="_blank" rel="noopener noreferrer" title="Opens GitHub in a new tab. Nothing from this page is sent.">Feedback</a>
@@ -89,6 +90,12 @@
     <div class="prog"><div class="bar"><i id="bar"></i></div><span id="progText"></span></div>
   </section>
 
+  <section class="net" id="net" hidden>
+    <div class="ntabs" id="netTabs" role="tablist" aria-label="Networking"></div>
+    <div id="netBody"></div>
+    <p class="fine">Networking runs on this computer: no AI, no lookups, nothing sent. Only an Open button you press hands a person's details to another app.</p>
+  </section>
+
   <section class="tools" id="tools">
     <input id="search" type="search" placeholder="Search name, company or title" aria-label="Search">
     <select id="tagFilter" aria-label="Filter by tag"><option value="">All seniority, roles and links</option></select>
@@ -130,5 +137,6 @@
 <div id="fly"></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="app.js"></script>
+<script src="networking.js"></script>
 </body>
 </html>

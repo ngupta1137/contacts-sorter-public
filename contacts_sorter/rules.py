@@ -46,8 +46,9 @@ SERVICE = re.compile(r"\b(plumber|electrician|carpenter|maid|cab|taxi|salon|parl
                      r"repair|service|services|travels|kirana|store|shop|caterer|florist|physio|gym trainer)\b",
                      re.I)
 
-FUNCTION = [("engineering", r"engineer|developer|sde|devops|architect|programmer|data scien|machine learning|ml\b"),
-            ("product", r"product"), ("design", r"design|ux|ui\b"), ("sales", r"sales|account (executive|manager)|business development|bd\b"),
+FUNCTION = [("engineering", r"engineer|developer|\bsde\b|devops|architect|programmer|data scien|machine learning|\bml\b"),
+            ("design", r"design|\bux\b|\bui\b"), ("product", r"\bproducts?\b(?! marketing)|\bpm\b"),
+            ("sales", r"\bsales\b|account (executive|manager)|business development|\bbd\b"),
             ("marketing", r"marketing|growth|brand|content"), ("hr", r"\bhr\b|human resources|people|talent|recruit"),
             ("finance", r"financ|account(ant|ing)|controller|cfo|investment|analyst, (equity|credit)"),
             ("operations", r"operations|supply chain|logistics"), ("consulting", r"consult"),
@@ -117,12 +118,17 @@ SENIORITY_LEVELS = [
 SENIORITY_ORDER = [n for n, _ in SENIORITY_LEVELS] + ["Mid-level", "No title"]
 
 
+# Product, program, project and account managers usually manage work, not people.
+IC_MANAGER = re.compile(r"\b(product|program|programme|project|account) (manager|mgr)\b", re.I)
+
+
 def seniority(title: str) -> str:
     """A level from the title's words. 'Mid-level' means a title with no seniority word."""
     if not (title or "").strip():
         return "No title"
     if re.search(r"\b(assistant to|executive assistant|office of|secretary to)\b", title, re.I):
         return "Mid-level"                     # Executive Assistant to the CEO
+    title = IC_MANAGER.sub(r"\1", title)
     for name, rx in SENIORITY_LEVELS:
         if rx.search(title):
             return name

@@ -69,7 +69,7 @@
     const c = el("div", "chip"); c.dataset.id = p.id;
     const av = el("span", "av " + srcClass(p), initials(p.name));
     const t = el("span", "t"); t.append(el("div", "n", p.name || "(no name)"));
-    t.append(el("div", "s", [p.title, p.company].filter(Boolean).join(" · ") || (p.sources.includes("linkedin") ? "LinkedIn" : srcName[p.sources[0]] || "Phone")));
+    t.append(el("div", "s", [p.title, p.company, p.job_remembered && p.job_as_of ? "as of " + p.job_as_of.slice(0, 4) : ""].filter(Boolean).join(" · ") || (p.sources.includes("linkedin") ? "LinkedIn" : srcName[p.sources[0]] || "Phone")));
     c.append(av, t);
     c.onclick = () => openDrawer(p.id);
     c.title = p.name;
@@ -273,7 +273,7 @@
     }
     if (changes) group(`Since your last sort${changes.since ? " (" + changes.since.replace("T", " ") + ")" : ""}`,
       [["c:new", `New (${fmt(changes.new.length)})`], ["c:changed", `Changed job (${fmt(Object.keys(changes.changed).length)})`]]);
-    group("Relationship strength", [["s:top", `Top ${fmt(topSet.size)} (strongest)`], ["s:any", `Any signal (${fmt(Object.keys(strength).length)})`]].filter(() => topSet.size));
+    group("Closeness", [["s:top", `Top ${fmt(topSet.size)} (strongest)`], ["s:any", `Any signal (${fmt(Object.keys(strength).length)})`]].filter(() => topSet.size));
     group("Your tags", Object.keys(ut).sort((a, b) => ut[b] - ut[a]).map((t) => ["u:" + t, `${t} (${fmt(ut[t])})`]));
     group("Notes and follow-ups", [["n:due", `Follow-up due (${fmt(due)})`], ["n:later", `Follow-up later (${fmt(later)})`],
                                    ["n:has", `Has a note (${fmt(hasNote)})`]].filter(([v]) => (v === "n:due" ? due : v === "n:later" ? later : hasNote)));
@@ -320,6 +320,7 @@
     document.querySelector(".board").classList.add("solo");
     $("outPath").textContent = "Files: " + e.out;
     counts(); fillBulkSelects(); buildTagFilter();
+    $("viewSwitch").hidden = false;
     if (!quiet) toast(`Sorted ${fmt(tally.sorted)} of ${fmt(tally.labelled)} contacts`);
   }
 
@@ -354,6 +355,7 @@
     try {
       const r = await api("/api/sort", body);
       mode = r.mode; $("demoTag").hidden = mode !== "demo";
+      setView("contacts"); $("viewSwitch").hidden = true;
       $("setup").hidden = true; $("btnNew").hidden = true; $("btnReplay").hidden = true; $("outPath").textContent = "";
       $("bulk").hidden = true; $("btnEvents").hidden = true; $("btnTop").hidden = true; ann = {}; setEvents([]); setStrength({}); setChanges(null);
       runId = r.run_id; seq = 0; pill("Starting", "live"); sawClaude = false;
@@ -362,7 +364,7 @@
     } catch (err) { $("setupErr").textContent = err.message; }
   }
 
-  function showSetup(msg) { $("setup").hidden = false; if (msg) $("setupErr").textContent = msg; }
+  function showSetup(msg) { setView("contacts"); $("setup").hidden = false; if (msg) $("setupErr").textContent = msg; }
 
   $("btnStart").onclick = () => start({ inputs: [$("inPath").value], use_claude: $("useClaude").checked,
                                          local_model: $("useLocal").checked ? $("localModel").value : null,
@@ -586,7 +588,7 @@
 
   // ---------- relationship strength ----------
   function rankTop() {
-    const ids = Object.keys(strength).filter((id) => people[id]);
+    const ids = Object.keys(strength).filter((id) => people[id] && !((ann[id] || {}).rel || {}).exclude);
     ids.sort((a, b) => strength[b][0] - strength[a][0] || (people[a].name || "").localeCompare(people[b].name || ""));
     topSet = new Set(ids.slice(0, 150));
     return ids.slice(0, 150);
@@ -599,7 +601,7 @@
   function openTop() {
     const b = $("drawerBody"); b.textContent = "";
     b.append(el("h2", "", "Your strongest 150"));
-    b.append(el("div", "meta", "Ranked by signals on this computer: in your phone and on LinkedIn, starred, your labels, tags and notes, category, how recently you connected. A transparent points total, not a prediction. Also written to top_150.csv."));
+    b.append(el("div", "meta", "Ranked by closeness: what you marked yourself, else signals on this computer such as being in your phone and on LinkedIn, starred, category, and how recently you connected. A transparent points total, not a prediction. Mark your closest people under Networking. Also written to top_150.csv."));
     rankTop().forEach((id, i) => {
       const p = people[id], row = el("button", "toprow");
       const sc = el("span", "str", String(strength[id][0])); sc.style.setProperty("--s", strength[id][0]);
@@ -657,6 +659,7 @@
     const p = people[id], lab = labels[id], b = $("drawerBody"); b.textContent = "";
     b.append(el("h2", "", p.name || "(no name)"));
     b.append(el("div", "meta", [p.title, p.company].filter(Boolean).join(" at ") || "No job on record"));
+    if (p.job_as_of) b.append(el("p", "local", p.job_remembered ? `Job as of ${dmy(p.job_as_of)}, kept from an earlier LinkedIn export. They may have moved since.` : `Job as of ${dmy(p.job_as_of)} or later, from your LinkedIn export.`));
     if (lab) {
       const cat = cats.find((c) => c.key === lab.primary);
       const dl = el("dl");
@@ -694,10 +697,11 @@
     else if (newSet.has(id)) b.insertBefore(el("div", "chg", "New since your last sort"), b.children[2] || null);
     if (finished) {
       const st = strength[id] || [0, []];
-      const h = el("h3", "", "Relationship strength "); const sc = el("span", "str", String(st[0])); sc.style.setProperty("--s", st[0]);
-      h.append(sc); b.append(h);
+      const h = el("h3", "", "Closeness "); const sc = el("span", "str", String(st[0])); sc.style.setProperty("--s", st[0]);
+      h.append(sc, " " + BAND(st[0])); b.append(h);
       if (st[1].length) { const ul = el("ul", "why"); st[1].forEach((r) => ul.append(el("li", "", r))); b.append(ul); }
-      else b.append(el("p", "local", "No signals yet. A tag, a note or a follow-up date raises it."));
+      else b.append(el("p", "local", "No signals yet. Mark how close you are below."));
+      b.append(window.CS.knowledge(id, relOf(id)));
       b.append(bookkeeping(id));
     }
     if (lab && finished) {
@@ -759,6 +763,25 @@
   const closeDrawer = () => { $("drawer").classList.remove("open"); $("drawer").setAttribute("aria-hidden", "true"); };
   $("drawerClose").onclick = closeDrawer;
   addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+
+  // ---------- contacts or networking ----------
+  function setView(v) {
+    const net = v === "net";
+    $("net").hidden = !net;
+    for (const id of ["kpis", "tools"]) $(id).hidden = net;
+    document.querySelector(".board").hidden = net;
+    if (net) { $("bulk").hidden = true; $("setup").hidden = true; } else bulkUpdate();
+    $("viewNet").setAttribute("aria-pressed", String(net)); $("viewContacts").setAttribute("aria-pressed", String(!net));
+  }
+  $("viewContacts").onclick = () => { setView("contacts"); refilter(); };
+  $("viewNet").onclick = () => { closeDrawer(); setView("net"); window.CS.openNetworking(); };
+  const BAND = (s) => (s >= 70 ? "strong" : s >= 45 ? "medium" : s >= 25 ? "weak" : "cold");      // strength.band
+  const relOf = (id) => (ann[id] || {}).rel || {};
+  window.CS = {
+    $, el, api, toast, fmt, openDrawer, setStrength, closeDrawer, showDrawer: () => showDrawer(), people: () => people,
+    setRel: (m) => { for (const id in m) ann[id] = { ...(ann[id] || {}), rel: m[id] }; rankTop(); },
+    rows: () => Object.values(people).map((p) => { const s = (strength[p.id] || [0])[0]; return { ...p, closeness: s, band: BAND(s), rel: relOf(p.id) }; }),
+  };
 
   // ---------- a finished sort, from the server (page load, or after a merge) ----------
   function loadSorted(s) {

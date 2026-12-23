@@ -16,7 +16,9 @@ Thousands of contacts across LinkedIn, your phone, Google, Outlook, Telegram and
 - **Reads six sources, and .zip files as they come.** LinkedIn, Google Contacts (phone contacts that sync to Google), iPhone or Android vCard files, Outlook, Telegram and Facebook.
 - **Finds the same person across sources.** Merges only on an exact email, phone or LinkedIn URL with a compatible name. Anything less certain is shown to you as a possible duplicate to confirm or reject.
 - **Live dashboard.** Watch contacts land in their category, click anyone to see why, move them, tag them, add a note and a follow-up date, act on many at once, and save searches as views.
-- **Your strongest 150.** A transparent relationship score that ranks who matters most, with the reasons shown.
+- **Your strongest 150.** One closeness score for everyone, with the reasons shown. Mark the people you know best and your answer replaces the score.
+- **Networking, without a cloud service.** See who can help with a goal at your target companies, find who could introduce you to someone, draft and log messages you send yourself with limits that stop you over-asking, and spot people worth introducing to each other. No AI, no lookups, nothing sent. See [Networking](docs/GUIDE.md#networking).
+- **Keeps the jobs LinkedIn no longer exports.** Sort a full export once and later name-only exports keep those jobs, with an "as of" date.
 - **Spot changes.** Sort again with a newer export to see who is new and who changed jobs.
 - **Possible events.** Days you connected with many people at once (a conference, an offsite), named from your calendar file if you add one.
 - **Network map.** Your top companies, functions, seniority and connection years at a glance.
@@ -61,7 +63,7 @@ Something not working? Run `.\start.bat --check` (Windows) or `./start.sh --chec
 | Telegram | Telegram Desktop > Settings > Advanced > Export Telegram data. Tick only **Contacts list**, format **JSON** | `result.json` |
 | Facebook | Accounts Center > Download your information, format **JSON**, friends and contacts only | the `.zip` |
 
-You can drop the `.zip` files in as they are. WhatsApp and Instagram have no contacts export, so they are not supported. Note: from 20 December 2026 LinkedIn's export no longer includes email, company or position. Older exports still work fully; newer ones sort mostly by name, so more people land in Unsorted. Details for each source are in the [full guide](docs/GUIDE.md#getting-your-exports).
+You can drop the `.zip` files in as they are. WhatsApp and Instagram have no contacts export, so they are not supported. Note: from 20 December 2026 LinkedIn's export no longer includes email, company or position. Older exports still work fully. Sort one once and the jobs in it are remembered for later exports; without one, newer exports sort mostly by name, so more people land in Unsorted. Details for each source are in the [full guide](docs/GUIDE.md#getting-your-exports).
 
 ## Privacy in one minute
 
@@ -70,6 +72,8 @@ You can drop the `.zip` files in as they are. WhatsApp and Instagram have no con
 | Rules only (default) | nothing to do | nothing |
 | Local AI model | install [Ollama](https://ollama.com), then tick it on the start screen | nothing: it only talks to 127.0.0.1 |
 | Claude | create `settings.json` with `{"allow_claude": true}`, then tick it | name, company, title, email *domain*, connection month and your labels. Never phone numbers, full emails, addresses or notes |
+
+Networking uses no AI in any mode. When you press **Open** on a message you wrote, your browser hands that person's profile link, number or address (and, except for LinkedIn, the message) to LinkedIn, WhatsApp, your text app or your email app. Nothing opens by itself.
 
 Contacts with only a name from LinkedIn or Facebook are never sent to any AI, and the AI is told not to guess anything from a name. Your exports, results and profile are plain files on your disk and are kept out of git. The full privacy model is in the [guide](docs/GUIDE.md#privacy-model).
 

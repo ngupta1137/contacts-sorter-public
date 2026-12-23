@@ -7,6 +7,7 @@ Claude calls made by classify.py.
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import sys
@@ -18,7 +19,7 @@ from urllib.parse import parse_qs, urlparse
 
 from . import classify as cl
 from . import demo, pipeline
-from . import local_model, notes, score, strength
+from . import local_model, network, notes, outreach, score, strength
 from . import profile as prof
 
 STATIC = os.path.join(os.path.dirname(__file__), "dashboard")
@@ -59,6 +60,7 @@ class App:
         self.profile_path = profile_path
         self.demo_default = demo_default
         self.job = Job()
+        self.net_lock = threading.Lock()      # one networking change at a time: two tabs cannot overwrite each other
         self.mode = "demo" if demo_default else "real"
 
     def data_dir(self, mode=None):
@@ -132,6 +134,7 @@ class App:
                 if mode == "demo":
                     # fictional contacts and a simulated Claude: nothing leaves the computer
                     ins = demo.write_exports(os.path.join(data, "exports"))
+                    demo.seed_networking(data, ins)
                     runner, batch, claude_on, local_on = (demo.simulated_claude(float(os.environ.get("CS_DEMO_DELAY", 1.1))),
                                                           12, True, None)
                 pipeline.run(ins, self.categories(), self.profile(mode), data, os.path.join(data, "out"),
@@ -167,7 +170,7 @@ class App:
         people = [Person.from_dict(d) for d in st["people"]]
         if ids is not None:
             people = [p for p in people if p.id in set(ids)]
-        ex = pipeline.extras(people, notes.load(self.data_dir()))
+        ex = pipeline.extras(people, self.data_dir())
         labels = {k: Label(**v) for k, v in st["labels"].items()}
         sc = strength.all_scores(people, labels, ex)
         if ids is not None:
@@ -265,6 +268,165 @@ class App:
                                 self.profile(self.mode))
         return {"ok": True, "people": res["people"], "review": res["review"]}
 
+    # ---------- networking: local only, no model is ever called from here ----------
+    def _net(self, today) -> tuple[network.Net, dict]:
+        st, people, labels = self._people()
+        ex = pipeline.extras(people, self.data_dir())
+        log = outreach.load(self.data_dir())
+        touched = {m for a in log["asks"] for m in a["members"]}
+        asks = {}
+        for p in people:
+            if touched and not touched.isdisjoint(p.members):
+                why = outreach.blocked(log["asks"], p.members, today)
+                if why:
+                    asks[p.id] = why
+        parts = st.get("parts", {})
+        names = {p.id: [parts[m][1] for m in p.members if m in parts] for p in people if len(p.members) > 1}
+        return network.Net(people, labels, ex, strength.all_scores(people, labels, ex), asks, names), log
+
+    @staticmethod
+    def _find(net: network.Net, pid):
+        p = next((x for x in net.people if x.id == pid), None)
+        if not p:
+            raise ValueError("No such person")
+        return p
+
+    def net_get(self, what: str) -> dict:
+        today = dt.date.today()
+        net, log = self._net(today)
+        cfg = network.load(self.data_dir())
+        if what == "closest":
+            ranked = strength.top(net.people, net.scores, len(net.people), net.extras)
+            marked = [p for p in net.people if net.rel(p).get("tier")]
+            guesses = [p for p in ranked if strength.history_guess(net.labels.get(p.id)) and not net.rel(p).get("history")
+                       and not net.rel(p).get("tier")]
+            row = lambda p: net.row(p, why=net.scores.get(p.id, [0, []])[1], rel=net.rel(p),
+                                    guess=strength.history_guess(net.labels.get(p.id)))
+            return {"marked": [row(p) for p in sorted(marked, key=lambda p: -net.close(p))],
+                    # people with a job first: family rarely needs marking to be found
+                    "suggested": [row(p) for p in sorted((p for p in ranked if not net.rel(p).get("tier")),
+                                                         key=lambda p: not (p.title or p.company))[:40]],
+                    "guesses": [row(p) for p in guesses[:30]], "guesses_total": len(guesses),
+                    "excluded": [row(p) for p in net.people if net.rel(p).get("exclude")]}
+        if what == "who":
+            return dict(network.who(net, cfg), config={k: cfg[k] for k in ("goal", "targets", "sign_off")},
+                        goals={k: v[0] for k, v in network.GOALS.items()}, functions=network.FUNCTIONS,
+                        levels=[x for x in network.LEVELS if x != "No title"])
+        if what == "outreach":
+            by = {m: p for p in net.people for m in p.members}
+            items = []
+            for a in log["asks"]:
+                p = next((by[m] for m in a["members"] if m in by), None)
+                x = a["follow"] or a
+                items.append(dict(a, stage=outreach.stage(a, today), kind_label=outreach.KINDS[a["kind"]],
+                                  text=x["message"], ok=x["approved"], checks=self._checks(net, p, a),
+                                  person=net.row(p) if p else None, channels=outreach.channels(p) if p else [],
+                                  link=outreach.link(p, a["channel"], x["message"]) if p else ""))
+            return {"asks": items, "rate": outreach.reply_rate(log["asks"]), "queue_max": outreach.QUEUE_MAX,
+                    "channels": outreach.CHANNELS, "outcomes": outreach.OUTCOMES, "today": today.isoformat()}
+        if what == "intros":
+            started = {i["key"] for i in log["intros"]}
+            return {"pairs": [x for x in network.pairs(net) if x["key"] not in started],
+                    "intros": [dict(i, text=outreach.intro_text(i, cfg["sign_off"]),
+                                    asks={a["kind"]: outreach.stage(a, today) for a in log["asks"] if a.get("intro") == i["id"]})
+                               for i in log["intros"]],
+                    "recorded": sum(1 for p in net.people if net.rel(p).get("needs") or net.rel(p).get("offers"))}
+        raise ValueError("Unknown page")
+
+    @staticmethod
+    def _senior(p) -> bool:
+        from .rules import seniority
+        return bool(p) and seniority(p.title) in ("Executive", "VP & director")
+
+    def _checks(self, net, p, a) -> dict:
+        return outreach.checks((a["follow"] or a)["message"], a["channel"], self._senior(p))
+
+    def net_relate(self, body: dict):
+        self._busy()
+        with self.net_lock:
+            n = pipeline.relate(self.data_dir(), body.get("person_ids"), body.get("changes"), self.categories())
+            st = pipeline._load(os.path.join(self.data_dir(), "state.json"))
+            res = self._bookkeeping(st, body["person_ids"])
+        return {"ok": True, "changed": n, "strength": res["strength"],
+                "rel": {i: res["ann"].get(i, {}).get("rel", {}) for i in body["person_ids"]}}
+
+    def net_paths(self, body: dict):
+        net, _ = self._net(dt.date.today())
+        return network.paths(net, body.get("target", ""), body.get("company", ""), body.get("text", ""))
+
+    def net_goal(self, body: dict):
+        with self.net_lock:
+            network.save(self.data_dir(), network.clean(body, network.load(self.data_dir())))
+        return {"ok": True}
+
+    def net_company(self, body: dict):
+        with self.net_lock:
+            network.save(self.data_dir(), network.answer(network.load(self.data_dir()), body.get("target"), body.get("company"),
+                                                         body.get("verdict")))
+        return {"ok": True}
+
+    def net_ask(self, body: dict):
+        """One step in a message's life: new, edit, approve, sent, unsend, follow_up, outcome, discard."""
+        self._busy()
+        today, act = dt.date.today(), body.get("act")
+        with self.net_lock:
+            net, d = self._net(today)
+            a = None
+            if act == "new":
+                p = self._find(net, body.get("person_id"))
+                a = outreach.create(d, p, body.get("kind", ""), body.get("channel", ""), body.get("reason") or "", body.get("ctx") or {},
+                                    net.rel(p), network.load(self.data_dir())["sign_off"], today)
+            else:
+                a = outreach.get(d, body.get("id"))
+                p = next((x for x in net.people if set(x.members) & set(a["members"])), None)
+                if act == "edit":
+                    outreach.edit(d, a["id"], body.get("message"), body.get("channel"), outreach.channels(p) if p else [a["channel"]])
+                elif act == "approve":
+                    outreach.approve(d, a["id"], body.get("message"), self._senior(p))
+                elif act == "sent":
+                    outreach.sent(d, a["id"], strength.band(net.close(p)) if p else "cold", today)
+                elif act == "unsend":
+                    outreach.unsend(d, a["id"], today)
+                elif act == "follow_up":
+                    outreach.follow_up(d, a["id"], today)
+                elif act == "outcome":
+                    outreach.outcome(d, a["id"], body.get("outcome"), today)
+                elif act == "discard":
+                    outreach.discard(d, a["id"])
+                else:
+                    raise ValueError("Unknown step")
+            outreach.save(self.data_dir(), d)
+        return {"ok": True, "id": a["id"]}
+
+    def net_intro(self, body: dict):
+        """Steps of an introduction: start, ask (draft the question to one side), answer, introduced, remove."""
+        self._busy()
+        today, act = dt.date.today(), body.get("act")
+        with self.net_lock:
+            net, d = self._net(today)
+            if act == "start":
+                x = next((x for x in network.pairs(net) if x["key"] == body.get("key")), None)
+                if not x:
+                    raise ValueError("That match is no longer there")
+                outreach.start_intro(d, x["key"], self._find(net, x["needs"]["id"]), self._find(net, x["offers"]["id"]), x["topic"], today)
+            elif act == "ask":
+                i, side = outreach.get_intro(d, body.get("id")), body.get("side")
+                outreach.may_ask(i, side)
+                kind = "intro-offer" if side == "needs" else "intro-check"
+                if any(a.get("intro") == i["id"] and a["kind"] == kind for a in d["asks"]):
+                    raise ValueError("You already have that message under Outreach")
+                p = next((x for x in net.people if set(x.members) & set(i[side]["members"])), None)
+                if not p:
+                    raise ValueError("They are no longer in your contacts")
+                outreach.create(d, p, kind, body.get("channel", "") or next(iter(outreach.channels(p)), ""), "", {"topic": i["topic"]},
+                                net.rel(p), network.load(self.data_dir())["sign_off"], today, intro=i["id"])
+            elif act == "answer":
+                outreach.answer_intro(d, body.get("id"), body.get("side"), body.get("yes"), today)
+            else:
+                outreach.finish_intro(d, body.get("id"), act)
+            outreach.save(self.data_dir(), d)
+        return {"ok": True}
+
     # ---------- accuracy scorecard ----------
     def _gold_counts(self, st) -> dict:
         if not st:
@@ -353,6 +515,11 @@ def make_handler(app: App):
                     return self._json(app.review() if u.path == "/api/review" else app.gold())
                 except ValueError as e:
                     return self._json({"ok": False, "error": str(e)}, 400)
+            if u.path.startswith("/api/net/"):
+                try:
+                    return self._json(app.net_get(u.path[len("/api/net/"):]))
+                except ValueError as e:
+                    return self._json({"ok": False, "error": str(e)}, 400)
             if u.path == "/api/events":
                 q = parse_qs(u.query)
                 n = int(q.get("since", ["0"])[0])
@@ -383,7 +550,9 @@ def make_handler(app: App):
                     return self._json(app.save_profile(body))
                 routes = {"/api/views": app.save_views, "/api/move_many": app.move_many, "/api/tag": app.tag, "/api/note": app.note,
                           "/api/event": app.name_event, "/api/merge": app.decide, "/api/separate": app.separate,
-                          "/api/gold/sample": app.gold_sample, "/api/gold/label": app.gold_label}
+                          "/api/gold/sample": app.gold_sample, "/api/gold/label": app.gold_label,
+                          "/api/net/relate": app.net_relate, "/api/net/paths": app.net_paths, "/api/net/goal": app.net_goal,
+                          "/api/net/company": app.net_company, "/api/net/ask": app.net_ask, "/api/net/intro": app.net_intro}
                 if u in routes:
                     return self._json(routes[u](body))
                 return self._send(404, b"not found", "text/plain")

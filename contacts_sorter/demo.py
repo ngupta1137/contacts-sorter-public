@@ -140,6 +140,34 @@ def write_exports(folder: str, n_linkedin: int = 110, n_google: int = 70, seed: 
     return [folder]
 
 
+DEMO_GOAL = {"goal": {"type": "job", "functions": ["product", "engineering"], "level": "Manager & lead", "keywords": ["data", "platform"]},
+             "targets": [{"name": "Tallgrass Labs", "aliases": []}, {"name": "Orbitly", "aliases": []},
+                         {"name": "Brightmere Health", "aliases": []}, {"name": "Willowmark Studios", "aliases": []}], "sign_off": "Sam"}
+
+
+def seed_networking(data_dir: str, exports: list[str]) -> None:
+    """A fictional goal and a few fictional answers, so the Networking tab has something to show.
+    Written once: what you change in the demo stays until you delete data/demo."""
+    from . import network, relationships
+    from .ingest import load_paths
+    if not os.path.exists(network.path(data_dir)):
+        network.save(data_dir, network.clean(DEMO_GOAL, {}))
+    if os.path.exists(relationships.path(data_dir)):
+        return
+    jobs = [c for c in load_paths(exports)[0] if c.source == "linkedin" and c.title]
+    at = lambda co, n: [c for c in jobs if c.company == co][n]
+    rel: dict = {}
+    for c, facts in [
+        (at("Tallgrass Labs", 0), {"tier": "close", "needs": "an introduction to someone in hospital procurement"}),
+        (at("Tallgrass Labs", 1), {"tier": "warm"}),
+        (at("Orbitly Cloud", 0), {"tier": "dormant", "history": "confirmed", "shared": "Contoso Retail"}),
+        (at("Brightmere Health", 0), {"tier": "warm", "offers": "knows hospital procurement teams"}),
+        (at("Hirewell Partners", 0), {"tier": "warm", "connector": True}),
+        (at("Kestrel Freight", 0), {"tier": "warm", "past_companies": ["Brightmere Health"]})]:
+        relationships.update(rel, {c.id: [c.id]}, facts)
+    relationships.save(data_dir, rel)
+
+
 def simulated_claude(delay: float = 1.1, seed: int = 3):
     """A stand-in for `claude -p` that answers from the sent fields only."""
     rng = random.Random(seed)
