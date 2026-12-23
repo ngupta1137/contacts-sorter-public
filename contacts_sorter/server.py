@@ -134,6 +134,7 @@ class App:
                 if mode == "demo":
                     # fictional contacts and a simulated Claude: nothing leaves the computer
                     ins = demo.write_exports(os.path.join(data, "exports"))
+                    demo.seed_networking(data, ins)
                     runner, batch, claude_on, local_on = (demo.simulated_claude(float(os.environ.get("CS_DEMO_DELAY", 1.1))),
                                                           12, True, None)
                 pipeline.run(ins, self.categories(), self.profile(mode), data, os.path.join(data, "out"),
@@ -297,11 +298,14 @@ class App:
         if what == "closest":
             ranked = strength.top(net.people, net.scores, len(net.people), net.extras)
             marked = [p for p in net.people if net.rel(p).get("tier")]
-            guesses = [p for p in ranked if strength.history_guess(net.labels.get(p.id)) and not net.rel(p).get("history")]
+            guesses = [p for p in ranked if strength.history_guess(net.labels.get(p.id)) and not net.rel(p).get("history")
+                       and not net.rel(p).get("tier")]
             row = lambda p: net.row(p, why=net.scores.get(p.id, [0, []])[1], rel=net.rel(p),
                                     guess=strength.history_guess(net.labels.get(p.id)))
             return {"marked": [row(p) for p in sorted(marked, key=lambda p: -net.close(p))],
-                    "suggested": [row(p) for p in ranked if not net.rel(p).get("tier")][:60],
+                    # people with a job first: family rarely needs marking to be found
+                    "suggested": [row(p) for p in sorted((p for p in ranked if not net.rel(p).get("tier")),
+                                                         key=lambda p: not (p.title or p.company))[:40]],
                     "guesses": [row(p) for p in guesses[:30]], "guesses_total": len(guesses),
                     "excluded": [row(p) for p in net.people if net.rel(p).get("exclude")]}
         if what == "who":

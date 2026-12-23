@@ -66,9 +66,42 @@ Windows:
 
 Command line: `sort exports/ --local-model llama3.2`. **Send at most N**: whenever Claude is allowed or a local model is installed, the start screen shows a limit that starts at 50, so a first run is small. On the command line there is no limit unless you pass `--max-send N`. Contacts over the limit stay Unsorted and are not sent. Batches of 20 (`CS_LOCAL_BATCH`), one at a time; expect it to be much slower than rules, depending on your hardware. When the AI is on, contacts that rules-only would file as Industry network or Work & business go to the model instead. LinkedIn contacts with only a name are still never sent: no model may guess from a name. Answers must quote evidence from the fields, as with Claude, and are cached per model.
 
-## Relationship strength and your top 150
+## Closeness and your top 150
 
-Each contact gets a 0 to 100 score from signals on your computer: in your phone and on LinkedIn (+25), starred in Google (+20), category (family or close friends +30, friends, current colleagues or clients +15, former colleagues +10, school or community +5), your tags (+10 each, up to +20), a note (+15), a follow-up date (+10), a Google label of yours (+10), a saved phone number (+10), filed by you (+5), connected on LinkedIn in the last year (+10) or 3 years (+5). The card shows the reasons; **Top 150** lists the strongest; `top_150.csv` and the `strength` column in `sorted.csv` carry it. It is a transparent points total, not a prediction, and it has not been checked against real relationships. With a LinkedIn export alone, few signals exist; adding your Google contacts, tags and notes is what makes it useful.
+Each contact has one closeness score from 0 to 100, used everywhere in the app.
+
+**Your answer wins.** Under **Networking > Closest people**, or on any contact's card, mark someone Close (90), Warm (70), Dormant (45) or Weak (20) and that is the score.
+
+**Otherwise it is a sum of signals on your computer:** in your phone and on LinkedIn (+25), starred in Google (+20), a Google label of yours (+10), a saved phone number (+10), category (family or close friends +30, friends, current colleagues or clients +15, former colleagues +10, school or community +5), shared history you confirmed (+25) or that is only guessed from connection dates (+8), connected on LinkedIn in the last year (+10) or 3 years (+5). A colleague or school category and shared history say the same thing, so only the larger counts. Tags, notes, follow-up dates and moves do not count: they say you are working on a contact, not that you know them.
+
+Bands: strong 70 or more, medium 45, weak 25, cold below that. The card shows the reasons; **Top 150** lists the strongest; `top_150.csv` and the `strength` column in `sorted.csv` carry it. The points are a judgement, not a prediction, and have not been checked against real relationships. With a LinkedIn export alone few signals exist, so marking people is what makes it useful.
+
+**Changed from version 1.0:** tags, notes, follow-up dates and moves used to raise the score, so the order of your Top 150 will shift.
+
+## Networking
+
+Press **Networking** at the top after a sort. Everything runs on your computer with fixed rules: no Claude, no local model, no lookups. The app never opens or reads LinkedIn and never sends a message.
+
+**Closest people.** Mark the 20 to 30 people you know best. The other column lists people you may have worked or studied with, guessed from the date you connected (add years to your employers and schools in **Your profile**). Confirm or reject; a guess counts for little.
+
+**Who can help.** Set a goal, up to 50 target companies with their other names, functions, a level and keywords. You get:
+- **Your reach at each target:** covered (a strong tie), thin (a medium tie at best), weak only, or no path.
+- **Same company?** Similar names ("Orbitly" and "Orbitly Cloud") are not counted until you answer, and your answer is remembered.
+- **Lists by kind of help,** depending on the goal: referral, hiring manager, insider view, advice, connector, expert, customer, investor, candidate, reconnect. Order is 55% closeness and 45% fit, both shown. A referral needs at least a medium tie. Someone in several lists is flagged so you pick one ask.
+- **How many contacts could not be judged** because no job is on record. Seniority and function are guessed from job-title words.
+
+**Introduction paths.** Paste a person's mutual connections, which you copied from LinkedIn yourself. Names are matched to your contacts and ranked by closeness, +15 if they work at the person's company, +10 for shared history you confirmed. It warns when every mutual is a weak tie, asks which contact you mean when several share a name, and lists names it could not match.
+
+**Outreach.** A draft starts from a template and never invents a reason, a memory or a mutual: whatever is missing is a `[gap]`, and a message with a gap cannot be approved. You approve the exact wording, then press **Open** or **Copy**, send it in your own app, and press **I sent it**. The app enforces:
+- one open ask per person, and no new one for 60 days after your last message unless they replied warmly or you met;
+- one follow-up, from 7 days after the message, then close;
+- at most 15 approved messages waiting, and a changed message needs approving again.
+
+It warns about length, stock phrases and more than one question. The word limits are rules of thumb. The reply rate by closeness appears only after 20 finished messages.
+
+**Introductions to offer.** On a contact's card, write what they need or can offer. People whose words match are suggested, except at the same company. The person who needs help is asked first, the second only after a yes, and neither draft names the other. The message to both appears once both agree.
+
+Your answers are in `data/relationships.json`, `data/networking.json` (goal and targets) and `data/outreach.json` (messages and log). They survive new sorts and are not written to the exported files, except that closeness sets the `strength` values and the reasons in `top_150.csv`, which can name shared history. Delete a file to forget it. **Leave them out of networking** on a card removes someone from these lists and the Top 150.
 
 ## Optional: Claude
 
@@ -113,11 +146,13 @@ Everything else that looks alike is listed under **Possible duplicates** (click 
 
 Sort again with a newer export and the filter box offers **Since your last sort: New** and **Changed job** (old and new title and company on the card); `changes.csv` lists new people, job changes and people no longer in your exports. A job change is only counted when both sorts have a company or title, so an export made after 20 December 2026 without those columns does not look like everyone moved. Your tags, notes and moves carry over.
 
+**LinkedIn jobs are remembered.** Each sort saves every LinkedIn job and email by profile link in `data/job_memory.json`. When a later export has none (the format since 20 December 2026), they are filled back in, marked with an "as of" date: the newest connection date in the file they came from. They are never reported as a job change, people missing from the new export are not brought back, and rows without a profile link are not matched. If you already sorted a name-only export with version 1.0 and the jobs vanished, sort your old full export once, or keep both files in one folder. Remembered details count like any others, so they are in what Claude would get if you turn Claude on.
+
 ## Saved views, network map, CRM export
 
 - **Saved views**: set a search, a filter and a column, then **Save view**. Stored in `data/views.json`.
 - **Network map**: top companies, categories, seniority, function and connection years as bars; click one to show those contacts.
-- **crm.csv**: one row per person with plain column names (First Name, Last Name, Email, Phone, Company, Job Title, LinkedIn URL, Category, Seniority, Your Tags, Relationship Strength, Note, Follow Up, Connected On, Source), saved so Excel shows accents correctly. Import it into Google Sheets (File > Import), HubSpot, Notion or another CRM and map the columns there.
+- **crm.csv**: one row per person with plain column names (First Name, Last Name, Email, Phone, Company, Job Title, LinkedIn URL, Category, Seniority, Your Tags, Relationship Strength, Note, Follow Up, Connected On, Source, Job As Of), saved so Excel shows accents correctly. Import it into Google Sheets (File > Import), HubSpot, Notion or another CRM and map the columns there.
 
 ## Possible events, your tags, notes and follow-ups
 
@@ -154,6 +189,8 @@ Open **Your profile** on the start screen: current and past employers (name, sho
 
 **Never sent:** phone numbers, full email addresses, postal addresses, birthdays, URLs, notes, your tags, follow-up dates, and LinkedIn contacts that have only a name. `minimize.assert_safe()` checks every batch before it is sent and refuses if it finds an email address, a run of 7 or more digits, or any of that batch's phone numbers or email local parts. Run `python -m contacts_sorter preview` to see the exact lines.
 
+**Networking** calls no model in any mode. The only way a detail leaves is an **Open** button you press on a message you approved: LinkedIn gets the profile link, WhatsApp, your text app or your email app get the number or address and the message.
+
 **Names.** Claude and the local model are told not to infer ethnicity, religion, gender, caste or nationality from a name, and every answer must quote its evidence from the fields sent. That instruction lowers the risk; it is not a guarantee.
 
 **Limits of this design.** Names, employers and titles are personal data about other people. If you switch Claude on, you are sending your contacts' data to a third party, and it is your responsibility to be comfortable with that under the law where you live. The local files (`data/`, exports, `profile.json`) are plain text on your disk, so keep disk encryption on. The dashboard listens on 127.0.0.1 only and rejects other hosts and cross-site requests, but any program already running as you on the same computer can read those files.
@@ -183,6 +220,8 @@ It compares rules alone with rules plus Claude against these targets: accuracy o
 - `start.sh` has not been run on a Mac. `install.ps1` and `install.bat` have been parse-checked and their Python detection tested with PowerShell 7 on Linux, not run end to end on Windows. The GitHub Actions workflow tests Windows and macOS with Python 3.9 and 3.13 once Actions are enabled for the repository.
 - Parsers are tested on hand-made files that follow the published formats, not on real exports. Report any "not a contacts file" error with the header row (not the data).
 - Accuracy is unmeasured until you label a sample (see [Measuring accuracy](#measuring-accuracy)). The title rules are tested on hand-picked titles, including the traps (Product Owner, Vice President, Investor Relations, Executive Assistant to the CEO), not on a sample of real titles. The company lists for consulting and big tech are short and fixed; add your own with "Your own rules".
+
+- Networking is tested on fictional contacts only. Nobody has checked its lists against a real network, and no reply rate has been measured. The closeness points, the 55/45 weighting and the 60-day, 7-day and 15-message limits are judgements. Opening WhatsApp, text and email apps from the links was checked by the link's form, not by sending a message. LinkedIn's copied mutual-connections text is not a documented format, so matching looks only for names.
 
 ## Files you keep private
 

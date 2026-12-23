@@ -8,6 +8,7 @@ Sorts LinkedIn, Google, phone, Outlook, Telegram and Facebook contact exports in
 3. Anything sent to Claude goes through `minimize.payload` and `minimize.assert_safe`. Do not add fields to the payload without updating the privacy tests.
 4. Claude must not infer from names (ethnicity, gender, religion, caste). LinkedIn and Facebook name-only contacts are never sent.
 5. No scraping or browser automation of LinkedIn.
+6. Networking (`network.py`, `outreach.py`, `relationships.py`) is local rules only: no model, no lookups, no sending. The ask limits and double opt-in live in `outreach.py`, not only in the page.
 
 ## Commands
 `python -m pytest -q` runs everything with a fake Claude. See `contacts_sorter/cli.py` for the CLI.

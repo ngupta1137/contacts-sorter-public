@@ -145,8 +145,10 @@ class Companies:
     """
 
     def __init__(self, targets: list[dict], answers: dict):
-        self.targets = [(t["name"], [n for n in map(norm_company, [t["name"], *t.get("aliases", [])]) if n]) for t in targets]
-        self.answers = answers
+        # (words, words without spaces) for each name, worked out once: this runs per company times per target
+        self.targets = [(t["name"], answers.get(norm_company(t["name"]), {}),
+                         [(n, n.replace(" ", "")) for n in map(norm_company, [t["name"], *t.get("aliases", [])]) if n])
+                        for t in targets]
         self.seen: dict[str, tuple[list[str], list[str]]] = {}
 
     def match(self, company: str) -> tuple[list[str], list[str]]:
@@ -159,20 +161,21 @@ class Companies:
         sure, check = [], []
         if not c:
             return sure, check
-        for name, forms in self.targets:
-            ans = self.answers.get(norm_company(name), {}).get(c)
-            if ans == "same" or any(c.replace(" ", "") == f.replace(" ", "") for f in forms):
+        cj = c.replace(" ", "")
+        for name, answers, forms in self.targets:
+            ans = answers.get(c)
+            if ans == "same" or any(cj == fj for _, fj in forms):
                 sure.append(name)
-            elif ans != "different" and any(_inside(f, c) or _inside(c, f) for f in forms):
+            elif ans != "different" and any(_inside(f, fj, c, cj) or _inside(c, cj, f, fj) for f, fj in forms):
                 check.append(name)
         return sure, check
 
 
-def _inside(a: str, b: str) -> bool:
+def _inside(a: str, aj: str, b: str, bj: str) -> bool:
     """a is whole words inside b, or b starts with a once spaces go ('jp morgan' / 'jpmorgan chase')."""
-    if len(a.replace(" ", "")) < 3:
+    if len(aj) < 3 or aj not in bj:
         return False
-    return f" {a} " in f" {b} " or (len(a) >= 6 and b.replace(" ", "").startswith(a.replace(" ", "")))
+    return f" {a} " in f" {b} " or (len(a) >= 6 and bj.startswith(aj))
 
 
 # ---------- the network, read once per request ----------
@@ -281,13 +284,13 @@ def who(net: Net, cfg: dict, top: int = 25) -> dict:
         got = {k: v for k, v in helps(f, rel, s, goal).items() if k in order}
         kinds[p.id] = list(got)
         for k, (relevance, why) in got.items():
-            buckets[k].append((0.55 * s + 0.45 * relevance, p, relevance, why))
+            buckets[k].append((0.55 * s + 0.45 * relevance, p, relevance, why, (f["cur"] + f["past"] + [p.company])[0]))
     lists = []
     for k in order:
         rows = sorted(buckets[k], key=lambda r: (-r[0], r[1].name.lower()))
         lists.append({"kind": k, "label": HELP[k][0], "ask": HELP[k][1], "total": len(rows), "people": [
-            net.row(p, rank=round(sc), relevance=rv, why=why, also=[HELP[x][0] for x in kinds[p.id] if x != k])
-            for sc, p, rv, why in rows[:top]]})
+            net.row(p, rank=round(sc), relevance=rv, why=why, at=at, also=[HELP[x][0] for x in kinds[p.id] if x != k])
+            for sc, p, rv, why, at in rows[:top]]})
     status = lambda c: "covered" if c["strong"] else "thin" if c["medium"] else "weak only" if c["weak"] else "no path"
     return {"lists": lists, "coverage": [dict(c, target=t, status=status(c)) for t, c in cover.items()],
             "check": [{"target": t, "company": c, "n": n} for (t, c), n in sorted(checks.items(), key=lambda x: -x[1])[:100]],
