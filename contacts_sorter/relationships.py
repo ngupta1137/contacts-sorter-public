@@ -88,7 +88,12 @@ def clean(changes) -> dict:
 
 def update(rel: dict, members_by_person: dict[str, list[str]], changes) -> int:
     changes = clean(changes)
-    now = dt.datetime.now().isoformat(timespec="microseconds")
+    # Always later than every stored answer, even when the clock ticks slowly or was set back.
+    now = dt.datetime.now()
+    last = max((r.get("updated", "") for r in rel.values()), default="")
+    if last:
+        now = max(now, dt.datetime.fromisoformat(last) + dt.timedelta(microseconds=1))
+    now = now.isoformat(timespec="microseconds")
     for members in members_by_person.values():
         rec = {k: v for k, v in {**view(rel, members), **changes}.items() if v}
         for m in members:

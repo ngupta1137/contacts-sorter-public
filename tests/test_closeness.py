@@ -61,3 +61,17 @@ def test_bad_records_are_refused(bad):
 def test_level_and_function(title, level, func):
     got = [t[9:] for t in tags_for(Person(id="x", name="X", title=title)) if t.startswith("function:")]
     assert (seniority(title), got) == (level, [func] if func else [])
+
+
+def test_newest_answer_wins_when_the_clock_does_not_move(monkeypatch):
+    """Windows clocks can tick every 15 ms, and any clock can be set back."""
+    class Frozen(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 23, 12, 0, 0)
+
+    monkeypatch.setattr(rl.dt, "datetime", Frozen)
+    rel = {}
+    for i, tier in enumerate(["close", "warm", "weak"]):
+        rl.update(rel, {"x": [f"m{i}"]}, {"tier": tier})
+    assert rl.view(rel, ["m0", "m1", "m2"]) == {"tier": "weak"}
