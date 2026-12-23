@@ -16,6 +16,7 @@ from typing import Callable
 from . import classify as cl
 from . import events as ev
 from . import export
+from . import job_memory
 from . import notes
 from .ingest import load_paths
 from .merge import Person, empty_decisions, merge
@@ -44,7 +45,8 @@ def _save(path, obj):
 def person_view(p: Person) -> dict:
     """What the dashboard shows for a person (it runs on 127.0.0.1 only)."""
     return {"id": p.id, "name": p.name, "company": p.company, "title": p.title, "sources": p.sources,
-            "emails": p.emails, "phones": p.phones, "urls": p.urls, "members": p.members}
+            "emails": p.emails, "phones": p.phones, "urls": p.urls, "members": p.members,
+            "job_as_of": p.job_as_of, "job_remembered": p.job_remembered}
 
 
 def apply_overrides(people: list[Person], labels: dict[str, Label], overrides: dict[str, str]) -> int:
@@ -74,6 +76,9 @@ def run(inputs: list[str], categories: list[dict], profile: dict, data_dir: str,
                "too large to be a contacts file" if "too large" in " ".join(r.skipped) else "not a contacts file") + ")")
     if not contacts:
         raise ValueError("No contacts found in " + ", ".join(inputs))
+    filled, memory = job_memory.apply(contacts, data_dir)
+    if filled:
+        log(f"{filled} LinkedIn contacts have no job in this export; kept the job from your earlier export")
 
     emit({"type": "phase", "phase": "merge", "text": f"Merging {len(contacts)} contacts"})
     m = merge(contacts, profile.get("region", "IN"), load_decisions(data_dir))
@@ -143,6 +148,7 @@ def run(inputs: list[str], categories: list[dict], profile: dict, data_dir: str,
         log(f"Since your last sort ({changes['since'] or 'earlier'}): {len(changes['new'])} new, "
             f"{len(changes['changed'])} changed job, {changes['gone_count']} no longer in your exports")
     # the parsed contacts, so a "same person" or "separate" answer can re-merge without a re-sort
+    _save(job_memory.path(data_dir), memory)
     _save(os.path.join(data_dir, "contacts.json"), [c.to_dict() for c in contacts])
     _save(os.path.join(data_dir, "state.json"), {
         "people": [p.to_dict() for p in m.people], "review": m.review, "machine_labels": machine,
@@ -174,7 +180,8 @@ def compare(prev: dict | None, people: list[Person]) -> dict | None:
         old = olds[0]
         was = (old.get("company", ""), old.get("title", ""))
         now = (p.company, p.title)
-        if any(was) and any(now) and [x.lower() for x in was] != [x.lower() for x in now]:
+        # a job carried over from an earlier export is not news
+        if not p.job_remembered and any(was) and any(now) and [x.lower() for x in was] != [x.lower() for x in now]:
             fmt = lambda t, c: " at ".join(x for x in (t, c) if x)
             changed[p.id] = f"{fmt(was[1], was[0])} -> {fmt(now[1], now[0])}"
     now_members = {m for p in people for m in p.members}

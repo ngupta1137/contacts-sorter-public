@@ -60,7 +60,7 @@ def write_all(out_dir: str, people: list[Person], labels: dict[str, Label], cate
     with open(os.path.join(out_dir, "sorted.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["category", "confidence", "decided_by", "evidence", "name", "company", "title", "emails",
-                    "phones", "linkedin", "sources", "tags", "your_tags", "note", "follow_up", "strength", "person_id"])
+                    "phones", "linkedin", "sources", "tags", "your_tags", "note", "follow_up", "strength", "job_as_of", "person_id"])
         for p in rows:
             lab = labels[p.id]
             counts[lab.primary] = counts.get(lab.primary, 0) + 1
@@ -69,12 +69,12 @@ def write_all(out_dir: str, people: list[Person], labels: dict[str, Label], cate
                         next((u for u in p.urls if "linkedin.com" in u), ""), "+".join(p.sources),
                         "; ".join(lab.tags), "; ".join(extra.get(p.id, {}).get("tags", [])),
                         extra.get(p.id, {}).get("note", ""), extra.get(p.id, {}).get("follow_up", ""),
-                        scores.get(p.id, [0])[0], p.id])
+                        scores.get(p.id, [0])[0], p.job_as_of, p.id])
 
     with open(os.path.join(out_dir, "crm.csv"), "w", newline="", encoding="utf-8-sig") as f:   # BOM: Excel reads UTF-8
         w = csv.writer(f)
         w.writerow(["First Name", "Last Name", "Email", "Phone", "Company", "Job Title", "LinkedIn URL", "Category",
-                    "Seniority", "Your Tags", "Relationship Strength", "Note", "Follow Up", "Connected On", "Source"])
+                    "Seniority", "Your Tags", "Relationship Strength", "Note", "Follow Up", "Connected On", "Source", "Job As Of"])
         for p in rows:
             lab, ex = labels[p.id], extra.get(p.id, {})
             parts = p.name.split()
@@ -84,7 +84,7 @@ def write_all(out_dir: str, people: list[Person], labels: dict[str, Label], cate
                         p.title, next((u for u in p.urls if "linkedin.com" in u), ""),
                         cat_label.get(lab.primary, lab.primary), sen, "; ".join(ex.get("tags", [])),
                         scores.get(p.id, [0])[0], ex.get("note", ""), ex.get("follow_up", ""), p.connected_on,
-                        " + ".join(p.sources)])
+                        " + ".join(p.sources), p.job_as_of])
 
     by_id = {p.id: p for p in people}
     with open(os.path.join(out_dir, "changes.csv"), "w", newline="", encoding="utf-8") as f:

@@ -31,6 +31,8 @@ class Contact:
     notes: str = ""                  # kept locally only, never sent to Claude
     connected_on: str = ""           # LinkedIn "Connected On", ISO date
     id: str = ""
+    job_as_of: str = ""              # newest connection date in the LinkedIn file that held the job
+    job_remembered: bool = False     # job came from an earlier export (job_memory.py)
 
     def __post_init__(self):
         if not self.id:

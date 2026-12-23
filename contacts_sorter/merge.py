@@ -35,6 +35,8 @@ class Person:
     sources: list[str] = field(default_factory=list)
     connected_on: str = ""
     members: list[str] = field(default_factory=list)      # Contact ids
+    job_as_of: str = ""              # how old a LinkedIn job is, see job_memory.py
+    job_remembered: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -188,7 +190,8 @@ def _person(members: list[Contact], region: str) -> Person:
     # LinkedIn usually has the current job; Google usually has the name the person uses.
     members = sorted(members, key=lambda c: (c.source not in ADDRESS_BOOKS, c.id))
     li = [c for c in members if c.source == "linkedin"]
-    job_src = next((c for c in li if c.company or c.title), None) or \
+    # Two full LinkedIn exports in one folder: the newer one has the current job.
+    job_src = max((c for c in li if c.company or c.title), key=lambda c: c.job_as_of, default=None) or \
         next((c for c in members if c.company or c.title), None)
     name = max((c.name for c in members), key=lambda n: (len(nz.name_tokens(n)), len(n)), default="")
 
@@ -214,4 +217,6 @@ def _person(members: list[Contact], region: str) -> Person:
         sources=sorted({c.source for c in members}),
         connected_on=next((c.connected_on for c in li if c.connected_on), ""),
         members=ids,
+        job_as_of=job_src.job_as_of if job_src else "",
+        job_remembered=bool(job_src and job_src.job_remembered),
     )
