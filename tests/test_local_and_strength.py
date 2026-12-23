@@ -104,12 +104,13 @@ def test_strength_points_and_reasons():
                groups=["* starred", "Mentors"], connected_on="2026-03-01", members=["m"])
     s, why = strength.score(p, Label("current_colleagues", "high", "", "you"),
                             {"tags": ["Mentor", "Summit", "Q1"], "note": "x", "follow_up": "2027-01-01"}, today)
-    assert s == 100 and why[0] == "in your phone and on LinkedIn (+25)"
-    assert "your tags: Mentor, Summit, Q1 (+20)" in why and "connected on LinkedIn in the last year (+10)" in why
+    assert s == 90 and why[0] == "in your phone and on LinkedIn (+25)"
+    assert not any("tag" in w or "note" in w or "follow" in w for w in why)      # bookkeeping is not closeness
+    assert "connected on LinkedIn in the last year (+10)" in why
     bare = Person(id="q", name="B", sources=["linkedin"], connected_on="2015-01-01", members=["n"])
     assert strength.score(bare, Label("industry_network", "medium", "", "rules"), {}, today) == (0, [])
     mid = Person(id="r", name="C", sources=["linkedin"], connected_on="2024-06-01", members=["o"])
-    assert strength.score(mid, None, {"note": "met at summit"}, today)[0] == 20
+    assert strength.score(mid, None, {"note": "met at summit"}, today)[0] == 5
 
 
 def test_top_150_file_and_ranking(tmp_path):
@@ -120,8 +121,15 @@ def test_top_150_file_and_ranking(tmp_path):
     assert 0 < len(rows) <= 150
     scores = [int(r["strength"]) for r in rows]
     assert scores == sorted(scores, reverse=True) and rows[0]["why"]
-    # a note lifts someone with no signal into the file
+    # a note is bookkeeping and moves nobody; marking them close does
     nobody = next(p for p in res["people"] if strength.score(p, res["labels"][p.id], {})[0] == 0)
     pipeline.note(data, nobody.id, "Met at the summit", "2027-01-10", CATS)
     sorted_rows = {r["person_id"]: r for r in csv.DictReader(open(os.path.join(out, "sorted.csv"), encoding="utf-8"))}
-    assert int(sorted_rows[nobody.id]["strength"]) >= 25
+    assert int(sorted_rows[nobody.id]["strength"]) == 0
+    pipeline.relate(data, [nobody.id], {"tier": "close"}, CATS)
+    rows = list(csv.DictReader(open(os.path.join(out, "top_150.csv"), encoding="utf-8")))
+    row = next(r for r in rows if r["person_id"] == nobody.id)
+    assert (row["strength"], row["closeness"], row["why"]) == ("90", "strong", "you marked them close")
+    pipeline.relate(data, [nobody.id], {"exclude": True}, CATS)
+    rows = list(csv.DictReader(open(os.path.join(out, "top_150.csv"), encoding="utf-8")))
+    assert nobody.id not in {r["person_id"] for r in rows}

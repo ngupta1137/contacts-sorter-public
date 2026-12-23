@@ -18,6 +18,7 @@ from . import events as ev
 from . import export
 from . import job_memory
 from . import notes
+from . import relationships
 from .ingest import load_paths
 from .merge import Person, empty_decisions, merge
 from .model import Contact
@@ -155,7 +156,7 @@ def run(inputs: list[str], categories: list[dict], profile: dict, data_dir: str,
         "labels": {k: v.to_dict() for k, v in labels.items()}, "inputs": inputs, "out": out_dir,
         "events": bursts, "changes": changes, "sorted_at": dt.datetime.now().isoformat(timespec="minutes"),
         "ai": ai, "parts": parts(contacts, m.people), "common_names": m.common_names})
-    counts = export.write_all(out_dir, m.people, labels, categories, m.review, extras(m.people, notes.load(data_dir)),
+    counts = export.write_all(out_dir, m.people, labels, categories, m.review, extras(m.people, data_dir),
                               changes)
     emit({"type": "done", "counts": counts, "out": os.path.abspath(out_dir), "overrides": n_ov})
     return {"people": m.people, "labels": labels, "counts": counts, "overrides": n_ov}
@@ -190,10 +191,15 @@ def compare(prev: dict | None, people: list[Person]) -> dict | None:
             "gone_count": len(gone)}
 
 
-def extras(people: list[Person], ann: dict) -> dict[str, dict]:
+def extras(people: list[Person], data_dir: str) -> dict[str, dict]:
+    """person id -> your own bookkeeping: tags, note, follow_up, and "rel" (relationships.py)."""
+    ann, rel = notes.load(data_dir), relationships.load(data_dir)
     out = {}
     for p in people:
         v = notes.view(ann, p.members)
+        r = relationships.view(rel, p.members)
+        if r:
+            v["rel"] = r
         if v:
             out[p.id] = v
     return out
@@ -220,7 +226,7 @@ def _members(people: list[Person], person_ids) -> dict[str, list[str]]:
 def _rewrite(data_dir: str, st: dict, people: list[Person], categories: list[dict]) -> None:
     if st.get("out"):
         labels = {k: Label(**v) for k, v in st["labels"].items()}
-        export.write_all(st["out"], people, labels, categories, st["review"], extras(people, notes.load(data_dir)),
+        export.write_all(st["out"], people, labels, categories, st["review"], extras(people, data_dir),
                          st.get("changes"))
 
 
@@ -266,6 +272,16 @@ def note(data_dir: str, person_id: str, text: str, follow_up: str, categories: l
     notes.save(data_dir, ann)
     _rewrite(data_dir, st, people, categories)
     return notes.view(ann, members)
+
+
+def relate(data_dir: str, person_ids: list[str], changes: dict, categories: list[dict]) -> int:
+    """Record what you know about people: closeness, shared history, needs, offers, leave out."""
+    st, people = _state(data_dir)
+    rel = relationships.load(data_dir)
+    n = relationships.update(rel, _members(people, person_ids), changes)
+    relationships.save(data_dir, rel)
+    _rewrite(data_dir, st, people, categories)
+    return n
 
 
 def name_event(data_dir: str, key: str, name: str, categories: list[dict], person_ids: list[str] | None = None) -> int:

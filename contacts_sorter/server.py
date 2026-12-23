@@ -167,7 +167,7 @@ class App:
         people = [Person.from_dict(d) for d in st["people"]]
         if ids is not None:
             people = [p for p in people if p.id in set(ids)]
-        ex = pipeline.extras(people, notes.load(self.data_dir()))
+        ex = pipeline.extras(people, self.data_dir())
         labels = {k: Label(**v) for k, v in st["labels"].items()}
         sc = strength.all_scores(people, labels, ex)
         if ids is not None:

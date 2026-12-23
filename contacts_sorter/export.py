@@ -19,7 +19,7 @@ import re
 
 from .merge import Person
 from .rules import Label
-from .strength import all_scores, top
+from .strength import all_scores, band, top
 
 
 def _vesc(s: str) -> str:
@@ -48,7 +48,7 @@ def vcard(p: Person, category_label: str, extra: dict | None = None) -> str:
 
 def write_all(out_dir: str, people: list[Person], labels: dict[str, Label], categories: list[dict],
               review: list[dict], extra: dict[str, dict] | None = None, changes: dict | None = None) -> dict[str, int]:
-    """extra: person id -> {tags, note, follow_up}, your own bookkeeping (notes.view)."""
+    """extra: person id -> {tags, note, follow_up, rel}, your own bookkeeping (pipeline.extras)."""
     extra = extra or {}
     scores = all_scores(people, labels, extra)
     os.makedirs(os.path.join(out_dir, "by_category"), exist_ok=True)
@@ -100,9 +100,9 @@ def write_all(out_dir: str, people: list[Person], labels: dict[str, Label], cate
 
     with open(os.path.join(out_dir, "top_150.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["rank", "strength", "name", "category", "company", "title", "why", "person_id"])
-        for i, p in enumerate(top(people, scores), start=1):
-            w.writerow([i, scores[p.id][0], p.name, cat_label.get(labels[p.id].primary, labels[p.id].primary),
+        w.writerow(["rank", "strength", "closeness", "name", "category", "company", "title", "why", "person_id"])
+        for i, p in enumerate(top(people, scores, extras=extra), start=1):
+            w.writerow([i, scores[p.id][0], band(scores[p.id][0]), p.name, cat_label.get(labels[p.id].primary, labels[p.id].primary),
                         p.company, p.title, "; ".join(scores[p.id][1]), p.id])
 
     for key in counts:
